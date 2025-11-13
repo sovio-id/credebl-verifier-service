@@ -6,15 +6,15 @@
 	"private": true,
 	"license": "UNLICENSED",
 	"scripts": {
-		"build": "nest build",
 		"fmt": "biome format --write .",
 		"lint": "biome lint .",
 		"check": "biome check .",
-		"start": "nest start",
-		"start:dev": "nest start --watch",
+		"start": "NODE_ENV=development node -r ts-node/register src/main.ts",
+		"start:dev": "ts-node-dev --respawn --transpile-only src/main.ts",
 		"start:debug": "nest start --debug --watch",
-		"start:prod": "node dist/main",
-		"test": "jest",
+		"build": "tsc -p tsconfig.build.json",
+		"start:prod": "NODE_ENV=production node dist/main.js",
+		"docs:json": "node -e \"require('./dist/main').dumpDocs && console.log('no-op')\"",
 		"test:watch": "jest --watch",
 		"test:cov": "jest --coverage",
 		"test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
@@ -22,11 +22,21 @@
 		"prepare": "husky"
 	},
 	"dependencies": {
+		"@nestjs/axios": "^4.0.1",
 		"@nestjs/common": "^11.0.1",
+		"@nestjs/config": "^4.0.2",
 		"@nestjs/core": "^11.0.1",
 		"@nestjs/platform-express": "^11.0.1",
+		"@nestjs/swagger": "^11.2.1",
+		"@nestjs/terminus": "^11.0.0",
+		"axios": "^1.13.2",
+		"class-transformer": "^0.5.1",
+		"class-validator": "^0.14.2",
+		"express-basic-auth": "^1.2.1",
+		"helmet": "^8.1.0",
 		"reflect-metadata": "^0.2.2",
-		"rxjs": "^7.8.1"
+		"rxjs": "^7.8.1",
+		"swagger-ui-express": "^5.0.1"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.3.4",
@@ -54,6 +64,7 @@
 		"ts-jest": "^29.2.5",
 		"ts-loader": "^9.5.2",
 		"ts-node": "^10.9.2",
+		"ts-node-dev": "^2.0.0",
 		"tsconfig-paths": "^4.2.0",
 		"typescript": "^5.7.3",
 		"typescript-eslint": "^8.20.0"
