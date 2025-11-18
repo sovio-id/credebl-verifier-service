@@ -56,13 +56,10 @@ export class VerificationPurposeRepository {
 		});
 	}
 
-	/**
-	 * Get verification purposes by intent
-	 */
-	async getByIntent(intent: Prisma.VerificationIntent): Promise<VerificationPurpose[]> {
-		return await prisma.verificationPurpose.findMany({
-			where: { intent },
-		});
+	async getByIntent(intent: string): Promise<VerificationPurpose | null> {
+		return await prisma.verificationPurpose.findFirst({
+			where: { intent: intent as any },
+		}) as any;
 	}
 
 	/**

@@ -3,11 +3,14 @@
 	"compilerOptions": {
 		"composite": true,
 		"outDir": "dist",
-		"baseUrl": ".",
+		"baseUrl": "../..",
+		"rootDir": "../..",
 		"paths": {
-			"@/*": ["./src/*"]
+			"@/*": ["./apps/server/src/*"],
+			"@verifier-server/logger": ["./libs/logger/logger"]
 		},
 		"jsx": "react-jsx",
 		"jsxImportSource": "hono/jsx"
-	}
+	},
+	"include": ["src/**/*", "../../libs/**/*"]
 }

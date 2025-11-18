@@ -1,0 +1,3 @@
+type ContextVariables = {
+	requestId: string;
+};

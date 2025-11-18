@@ -1,22 +1,20 @@
 import "dotenv/config";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { cors } from "hono/cors";
-import { logger } from "hono/logger";
 import { swaggerUI } from "@hono/swagger-ui";
 import { createRoute, z } from "@hono/zod-openapi";
-// import { initializeDatabase } from "./db";
-
-// // Initialize database on app start
-// initializeDatabase();
+import { verificationPurposeRoutes } from "./routes/verificationPurpose/handler";
+import { customLogger } from "../../../libs/logger/logger";
+import { verificationSessionRoutes } from "./routes/verificationSession/handler";
 
 const app = new OpenAPIHono();
 
-app.use(logger());
+app.use(customLogger());
 app.use(
 	"/*",
 	cors({
 		origin: process.env.CORS_ORIGIN || "",
-		allowMethods: ["GET", "POST", "OPTIONS"],
+		allowMethods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
 	}),
 );
 
@@ -53,6 +51,10 @@ app.openapi(healthRoute, (c) => {
 app.get("/", (c) => {
 	return c.text("OK");
 });
+
+// Mount verification purpose routes
+app.route("/", verificationPurposeRoutes);
+app.route("/", verificationSessionRoutes);
 
 // OpenAPI specification
 app.doc("/openapi.json", {

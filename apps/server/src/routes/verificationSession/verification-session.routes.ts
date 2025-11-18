@@ -1,0 +1,99 @@
+import { createRoute, z } from "@hono/zod-openapi";
+import { ErrorSchema, VerificationPurposeSchema, WebhookPayloadSchema, WebhookResponseSchema } from "./schema";
+
+export const createVerificationSessionRoute = createRoute({
+	method: "post",
+	path: "/api/verification-session",
+	tags: ["Verification Sessions"],
+	summary: "Create a new verification session",
+	description: "Creates a new verification session with the specified intent and proof",
+	request: {
+		query: z.object({
+			intent: z.string().openapi({
+				description: "Verification intent type",
+				example: "WEB_CHECKING",
+			}),
+			appIdentifierId: z.string().openapi({
+				description: "Application identifier value (not UUID, but the identifier field value like 'abcxy123')",
+				example: "abcxy123",
+			}),
+		}),
+	},
+	responses: {
+		201: {
+			description: "Verification session created successfully",
+			content: {
+				"application/json": {
+					schema: VerificationPurposeSchema,
+				},
+			},
+		},
+		400: {
+			description: "Bad request - Invalid appIdentifierId or request parameters",
+			content: {
+				"application/json": {
+					schema: ErrorSchema,
+				},
+			},
+		},
+		404: {
+			description: "Not found - Verification purpose not found for the given intent",
+			content: {
+				"application/json": {
+					schema: ErrorSchema,
+				},
+			},
+		},
+		500: {
+			description: "Internal server error",
+			content: {
+				"application/json": {
+					schema: ErrorSchema,
+				},
+			},
+		},
+	},
+});
+
+export const webhookRoute = createRoute({
+	method: "post",
+	path: "/webhook",
+	tags: ["Webhooks"],
+	summary: "Receive webhook from presentation session",
+	description: "Endpoint to receive webhook notifications from CREDEBL presentation sessions",
+	request: {
+		body: {
+			content: {
+				"application/json": {
+					schema: WebhookPayloadSchema,
+				},
+			},
+		},
+	},
+	responses: {
+		200: {
+			description: "Webhook received successfully",
+			content: {
+				"application/json": {
+					schema: WebhookResponseSchema,
+				},
+			},
+		},
+		400: {
+			description: "Bad request - Invalid webhook payload",
+			content: {
+				"application/json": {
+					schema: ErrorSchema,
+				},
+			},
+		},
+		500: {
+			description: "Internal server error",
+			content: {
+				"application/json": {
+					schema: ErrorSchema,
+				},
+			},
+		},
+	},
+});

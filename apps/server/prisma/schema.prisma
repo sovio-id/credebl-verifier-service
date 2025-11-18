@@ -22,6 +22,7 @@ enum VerificationIntent {
   IDENTITY_VERIFICATION
   ADDRESS_VERIFICATION
   CREDENTIAL_VERIFICATION
+  WEB_CHECKING
 }
 
 model VerificationSession {
@@ -44,8 +45,20 @@ model VerificationSession {
 model VerificationPurpose {
   id     String             @id @default(uuid())
   intent VerificationIntent
-  proof  String // JSON stored as string
+  proof  Json
 
   @@index([intent])
   @@map("verification_purpose")
+}
+
+model AppIdentifier {
+  id         String   @id @default(uuid())
+  name       String   @unique
+  identifier String   @unique
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([name])
+  @@index([identifier])
+  @@map("app_identifiers")
 }
