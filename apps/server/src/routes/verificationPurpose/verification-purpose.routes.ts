@@ -7,7 +7,7 @@ export const createVerificationPurposeRoute = createRoute({
 	path: "/api/verification-purposes",
 	tags: ["Verification Purpose"],
 	summary: "Create a new verification purpose",
-	description: "Creates a new verification purpose with the specified intent and proof",
+	description: "Creates a new verification purpose with the specified intent and verification template",
 	request: {
 		body: {
 			content: {

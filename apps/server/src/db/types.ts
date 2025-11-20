@@ -1,13 +1,13 @@
-import { SessionState, VerificationIntent } from "@prisma/client";
+import { VerificationIntent } from "@prisma/client";
 
 // Re-export Prisma enums for use in the application
-export { SessionState, VerificationIntent } from "@prisma/client";
+export { VerificationIntent } from "@prisma/client";
 
 // Type definitions for database models
 export type VerificationSession = {
 	id: string;
 	threadId: string;
-	state: SessionState;
+	state: string;
 	isAckReceived: boolean;
 	ackTime: Date | null;
 	isDeleted: boolean;
@@ -19,7 +19,7 @@ export type VerificationSession = {
 export type VerificationPurpose = {
 	id: string;
 	intent: VerificationIntent;
-	proof: string;
+	verificationTemplate: any;
 };
 
 // Input types for creating records
@@ -46,7 +46,7 @@ export type UpdateVerificationPurposeInput = Partial<Omit<VerificationPurpose, "
 export type VerificationSessionFilter = {
 	id?: string;
 	threadId?: string;
-	state?: SessionState;
+	state?: string;
 	isAckReceived?: boolean;
 	isDeleted?: boolean;
 };

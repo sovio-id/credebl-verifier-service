@@ -24,12 +24,12 @@ verificationPurposeRoutes.openapi(createVerificationPurposeRoute, async (context
 		// Log incoming request
 		appLogger.info("[CREATE] Creating verification purpose", {
 			intent: body.intent,
-			hasProof: !!body.proof,
+			hasVerificationTemplate: !!body.verificationTemplate,
 		}, requestId);
 
 		const purpose = await verificationPurposeRepository.create({
 			intent: body.intent as VerificationIntent,
-			proof: body.proof,
+			verificationTemplate: body.verificationTemplate as any,
 		});
 
 		// Log successful creation
@@ -146,7 +146,7 @@ verificationPurposeRoutes.openapi(updateVerificationPurposeRoute, async (context
 			id,
 			updates: {
 				intent: body.intent,
-				hasProof: body.proof !== undefined,
+				hasVerificationTemplate: body.verificationTemplate !== undefined,
 			},
 		}, requestId);
 
@@ -164,9 +164,9 @@ verificationPurposeRoutes.openapi(updateVerificationPurposeRoute, async (context
 			);
 		}
 
-		const updateData: { intent?: VerificationIntent; proof?: string } = {};
+		const updateData: { intent?: VerificationIntent; verificationTemplate?: any } = {};
 		if (body.intent) updateData.intent = body.intent as VerificationIntent;
-		if (body.proof !== undefined) updateData.proof = body.proof;
+		if (body.verificationTemplate !== undefined) updateData.verificationTemplate = body.verificationTemplate as any;
 
 		const purpose = await verificationPurposeRepository.update(id, updateData);
 

@@ -5,6 +5,7 @@ import { credeblClient } from "../../client/credebl";
 import { credeblAuthService } from "../../client-auth/credebl-auth";
 import { appIdentifierRepository } from "../../db/repositories/app-identifier.repository";
 import { verificationPurposeRepository } from "../../db/repositories/verification-purpose.repository";
+import { verificationSessionRepository } from "../../db/repositories/verification-session.repository";
 
 type ContextVariables = {
 	requestId: string;
@@ -61,15 +62,22 @@ verificationSessionRoutes.openapi(createVerificationSessionRoute, async (context
 		const presentationData = await credeblClient.createPresentation(
 			token,
 			verifierId,
-			verificationPurpose.proof
+			verificationPurpose.verificationTemplate
 		);
 
-		appLogger.info("[CREATE] Presentation created", { threadId: presentationData.threadId }, requestId);
+		// appLogger.info("[CREATE] Presentation created", { threadId: presentationData.threadId }, requestId);
+
+		// await verificationSessionRepository.create({
+		// 	threadId: presentationData.threadId,
+		// 	state: "PENDING",
+		// });
+
+		appLogger.info("[CREATE] Verification session stored", { threadId: presentationData.threadId }, requestId);
 
 		return context.json(
 			{
 				id: presentationData.threadId,
-				intent,
+				intent: intent as any,
 				proof: presentationData,
 			},
 			201,
@@ -96,9 +104,40 @@ verificationSessionRoutes.openapi(webhookRoute, async (context) => {
 		const requestId = context.get('requestId') as string;
 		const webhookPayload = await context.req.json();
 
+		const threadId = webhookPayload?.data?.id || webhookPayload?.data?.authorizationRequestId;
+		const state = webhookPayload?.data?.state;
+
 		appLogger.info("[WEBHOOK] Received", {
-			threadId: webhookPayload.threadId,
-			state: webhookPayload.state,
+			threadId,
+			state,
+			payload: webhookPayload,
+		}, requestId);
+
+		if (!threadId) {
+			appLogger.error("[WEBHOOK] Missing threadId in payload", { payload: webhookPayload }, requestId);
+			return context.json(
+				{
+					error: "Invalid webhook payload",
+					message: "Missing threadId in webhook payload",
+				},
+				400,
+			);
+		}
+
+		await verificationSessionRepository.upsertByThreadId(
+			threadId,
+			{
+				threadId,
+				state: state as any,
+			},
+			{
+				state: state as any,
+			}
+		);
+
+		appLogger.info("[WEBHOOK] Session updated", {
+			threadId,
+			state,
 		}, requestId);
 
 		return context.json({ success: true, message: "Webhook received successfully" }, 200);
@@ -106,6 +145,7 @@ verificationSessionRoutes.openapi(webhookRoute, async (context) => {
 		const requestId = context.get('requestId') as string;
 		appLogger.error("[WEBHOOK] Failed to process", {
 			error: error instanceof Error ? error.message : "Unknown error",
+			stack: error instanceof Error ? error.stack : undefined,
 		}, requestId);
 
 		return context.json(

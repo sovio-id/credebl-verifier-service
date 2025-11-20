@@ -47,7 +47,7 @@ async function testCredeblAuth() {
 	// Step 4: Test cached token (should be instant)
 	appLogger.info('\n[Step 4] Testing cached token...');
 	const startTime = Date.now();
-	const cachedResult = await credeblAuthService.validateAndGetToken();
+	await credeblAuthService.validateAndGetToken();
 	const elapsed = Date.now() - startTime;
 	appLogger.info(`Cached token retrieved in ${elapsed}ms`);
 	appLogger.info(`Cache working: ${elapsed < 10 ? 'YES' : 'NO'}`);

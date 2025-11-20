@@ -4,7 +4,6 @@ import type {
 	VerificationSession,
 	VerificationSessionFilter,
 } from "../types";
-import { SessionState } from "../types";
 import prisma from "../prisma";
 import { Prisma } from "@prisma/client";
 
@@ -65,12 +64,11 @@ export class VerificationSessionRepository {
 	}
 
 	/**
-	 * Get verification sessions by threadId
+	 * Get a verification session by threadId (returns single record due to unique constraint)
 	 */
-	async getByThreadId(threadId: string): Promise<VerificationSession[]> {
-		return await prisma.verificationSession.findMany({
+	async getByThreadId(threadId: string): Promise<VerificationSession | null> {
+		return await prisma.verificationSession.findFirst({
 			where: { threadId },
-			orderBy: { createdAt: "desc" },
 		});
 	}
 
@@ -164,6 +162,61 @@ export class VerificationSessionRepository {
 			where: { id },
 			data: { state },
 		});
+	}
+
+	/**
+	 * Update a verification session by threadId
+	 */
+	async updateByThreadId(
+		threadId: string,
+		data: UpdateVerificationSessionInput
+	): Promise<VerificationSession> {
+		const session = await prisma.verificationSession.findFirst({
+			where: { threadId },
+		});
+
+		if (!session) {
+			throw new Error(`Verification session with threadId ${threadId} not found`);
+		}
+
+		return await prisma.verificationSession.update({
+			where: { id: session.id },
+			data,
+		});
+	}
+
+	/**
+	 * Create or update verification session by threadId
+	 */
+	async upsertByThreadId(
+		threadId: string,
+		createData: CreateVerificationSessionInput,
+		updateData: UpdateVerificationSessionInput
+	): Promise<VerificationSession> {
+		const existing = await prisma.verificationSession.findFirst({
+			where: { threadId },
+		});
+
+		if (existing) {
+			return await prisma.verificationSession.update({
+				where: { id: existing.id },
+				data: updateData,
+			});
+		}
+
+		return await prisma.verificationSession.create({
+			data: createData,
+		});
+	}
+
+	/**
+	 * Check if a verification session exists by threadId
+	 */
+	async existsByThreadId(threadId: string): Promise<boolean> {
+		const count = await prisma.verificationSession.count({
+			where: { threadId },
+		});
+		return count > 0;
 	}
 
 	/**

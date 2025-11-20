@@ -1,6 +1,3 @@
-// Prisma schema file for Verifier Service
-// Learn more: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -8,13 +5,6 @@ generator client {
 datasource db {
   provider = "sqlite"
   url      = env("DATABASE_URL")
-}
-
-enum SessionState {
-  PENDING
-  IN_PROGRESS
-  COMPLETED
-  FAILED
 }
 
 enum VerificationIntent {
@@ -26,26 +16,25 @@ enum VerificationIntent {
 }
 
 model VerificationSession {
-  id            String       @id @default(uuid())
-  threadId      String
-  state         SessionState @default(PENDING)
-  isAckReceived Boolean      @default(false)
+  id            String   @id @default(uuid())
+  threadId      String   @unique
+  state         String   @default("")
+  isAckReceived Boolean  @default(false)
   ackTime       DateTime?
-  isDeleted     Boolean      @default(false)
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  isDeleted     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
   deletedAt     DateTime?
 
-  @@index([threadId])
   @@index([state])
   @@index([isDeleted])
   @@map("verification_sessions")
 }
 
 model VerificationPurpose {
-  id     String             @id @default(uuid())
-  intent VerificationIntent
-  proof  Json
+  id                   String             @id @default(uuid())
+  intent               VerificationIntent
+  verificationTemplate Json
 
   @@index([intent])
   @@map("verification_purpose")

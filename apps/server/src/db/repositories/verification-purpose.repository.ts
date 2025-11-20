@@ -145,35 +145,31 @@ export class VerificationPurposeRepository {
 	}
 
 	/**
-	 * Parse proof JSON string to object
+	 * Parse verificationTemplate to object
 	 */
-	parseProof<T = unknown>(purpose: VerificationPurpose): T {
-		try {
-			return JSON.parse(purpose.proof) as T;
-		} catch (error) {
-			throw new Error(`Failed to parse proof JSON: ${error}`);
-		}
+	parseVerificationTemplate<T = unknown>(purpose: VerificationPurpose): T {
+		return purpose.verificationTemplate as T;
 	}
 
 	/**
-	 * Create verification purpose with JSON proof
+	 * Create verification purpose with JSON verificationTemplate
 	 */
-	async createWithProof(
-		intent: Prisma.VerificationIntent,
-		proof: unknown,
+	async createWithVerificationTemplate(
+		intent: string,
+		verificationTemplate: unknown,
 	): Promise<VerificationPurpose> {
 		return await this.create({
-			intent,
-			proof: JSON.stringify(proof),
+			intent: intent as any,
+			verificationTemplate: verificationTemplate as any,
 		});
 	}
 
 	/**
-	 * Update verification purpose proof
+	 * Update verification purpose verificationTemplate
 	 */
-	async updateProof(id: string, proof: unknown): Promise<VerificationPurpose> {
+	async updateVerificationTemplate(id: string, verificationTemplate: unknown): Promise<VerificationPurpose> {
 		return await this.update(id, {
-			proof: JSON.stringify(proof),
+			verificationTemplate: verificationTemplate as any,
 		});
 	}
 }
