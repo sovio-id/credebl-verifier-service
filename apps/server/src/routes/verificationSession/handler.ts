@@ -6,6 +6,7 @@ import { credeblAuthService } from "../../client-auth/credebl-auth";
 import { appIdentifierRepository } from "../../db/repositories/app-identifier.repository";
 import { verificationPurposeRepository } from "../../db/repositories/verification-purpose.repository";
 import { verificationSessionRepository } from "../../db/repositories/verification-session.repository";
+import { natsClient } from "../../services/nats-client.service";
 
 type ContextVariables = {
 	requestId: string;
@@ -64,14 +65,7 @@ verificationSessionRoutes.openapi(createVerificationSessionRoute, async (context
 			verifierId,
 			verificationPurpose.verificationTemplate
 		);
-
-		// appLogger.info("[CREATE] Presentation created", { threadId: presentationData.threadId }, requestId);
-
-		// await verificationSessionRepository.create({
-		// 	threadId: presentationData.threadId,
-		// 	state: "PENDING",
-		// });
-
+		
 		appLogger.info("[CREATE] Verification session stored", { threadId: presentationData.threadId }, requestId);
 
 		return context.json(
@@ -124,14 +118,14 @@ verificationSessionRoutes.openapi(webhookRoute, async (context) => {
 			);
 		}
 
-		await verificationSessionRepository.upsertByThreadId(
+		const session = await verificationSessionRepository.upsertByThreadId(
 			threadId,
 			{
 				threadId,
-				state: state as any,
+				state: state,
 			},
 			{
-				state: state as any,
+				state: state,
 			}
 		);
 
@@ -139,6 +133,67 @@ verificationSessionRoutes.openapi(webhookRoute, async (context) => {
 			threadId,
 			state,
 		}, requestId);
+
+		// Check if state is ResponseVerified and response hasn't been fetched yet
+		if (state === "ResponseVerified" && !session.isResponseFetched) {
+			try {
+				appLogger.info("[WEBHOOK] State is ResponseVerified, fetching presentation response", {
+					threadId,
+				}, requestId);
+
+				const token = await credeblAuthService.getBearerToken();
+				const presentationResponse = await credeblClient.getPresentationResponse(
+					token,
+					threadId
+				);
+
+				appLogger.info("[WEBHOOK] Presentation response fetched", {
+					threadId,
+				}, requestId);
+
+				// // Mark as fetched
+				// await verificationSessionRepository.update(session.id, {
+				// 	isResponseFetched: true,
+				// 	responseFetchedAt: new Date(),
+				// });
+
+				// Publish presentation response to NATS
+				try {
+					await natsClient.publish("test.subject", presentationResponse);
+					appLogger.info("[WEBHOOK] Published presentation response to NATS", {
+						threadId,
+						subject: "test.subject",
+					}, requestId);
+				} catch (natsError) {
+					appLogger.error("[WEBHOOK] Failed to publish presentation response to NATS", {
+						threadId,
+						error: natsError instanceof Error ? natsError.message : "Unknown error",
+					}, requestId);
+				}
+			} catch (error) {
+				appLogger.error("[WEBHOOK] Failed to fetch presentation response", {
+					threadId,
+					error: error instanceof Error ? error.message : "Unknown error",
+					stack: error instanceof Error ? error.stack : undefined,
+				}, requestId);
+				// Don't fail the webhook response if fetching fails
+			}
+		} else {
+			// For other states, publish webhook payload to NATS
+			try {
+				await natsClient.publish("test.subject", webhookPayload);
+				appLogger.info("[WEBHOOK] Published webhook to NATS", {
+					threadId,
+					subject: "test.subject",
+				}, requestId);
+			} catch (natsError) {
+				appLogger.error("[WEBHOOK] Failed to publish to NATS", {
+					threadId,
+					error: natsError instanceof Error ? natsError.message : "Unknown error",
+				}, requestId);
+				// Don't fail the webhook response if NATS publish fails
+			}
+		}
 
 		return context.json({ success: true, message: "Webhook received successfully" }, 200);
 	} catch (error) {

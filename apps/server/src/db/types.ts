@@ -11,6 +11,8 @@ export type VerificationSession = {
 	isAckReceived: boolean;
 	ackTime: Date | null;
 	isDeleted: boolean;
+	isResponseFetched: boolean;
+	responseFetchedAt: Date | null;
 	createdAt: Date;
 	updatedAt: Date;
 	deletedAt: Date | null;
@@ -25,12 +27,14 @@ export type VerificationPurpose = {
 // Input types for creating records
 export type CreateVerificationSessionInput = Omit<
 	VerificationSession,
-	"id" | "createdAt" | "updatedAt" | "isAckReceived" | "ackTime" | "isDeleted" | "deletedAt"
+	"id" | "createdAt" | "updatedAt" | "isAckReceived" | "ackTime" | "isDeleted" | "deletedAt" | "isResponseFetched" | "responseFetchedAt"
 > & {
 	isAckReceived?: boolean;
 	ackTime?: Date | null;
 	isDeleted?: boolean;
 	deletedAt?: Date | null;
+	isResponseFetched?: boolean;
+	responseFetchedAt?: Date | null;
 };
 
 export type CreateVerificationPurposeInput = Omit<VerificationPurpose, "id">;

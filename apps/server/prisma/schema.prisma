@@ -16,15 +16,17 @@ enum VerificationIntent {
 }
 
 model VerificationSession {
-  id            String   @id @default(uuid())
-  threadId      String   @unique
-  state         String   @default("")
-  isAckReceived Boolean  @default(false)
-  ackTime       DateTime?
-  isDeleted     Boolean  @default(false)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  deletedAt     DateTime?
+  id                    String   @id @default(uuid())
+  threadId              String   @unique
+  state                 String   @default("")
+  isAckReceived         Boolean  @default(false)
+  ackTime               DateTime?
+  isDeleted             Boolean  @default(false)
+  isResponseFetched     Boolean  @default(false)
+  responseFetchedAt     DateTime?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  deletedAt             DateTime?
 
   @@index([state])
   @@index([isDeleted])

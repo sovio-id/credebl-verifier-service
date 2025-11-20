@@ -6,8 +6,17 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { verificationPurposeRoutes } from "./routes/verificationPurpose/handler";
 import { customLogger } from "../../../libs/logger/logger";
 import { verificationSessionRoutes } from "./routes/verificationSession/handler";
+import { natsClient } from "./services/nats-client.service";
+import { appLogger } from "../../../libs/logger/logger";
 
 const app = new OpenAPIHono();
+
+// Initialize NATS connection
+natsClient.connect().catch((error) => {
+	appLogger.error("[STARTUP] Failed to connect to NATS", {
+		error: error instanceof Error ? error.message : "Unknown error",
+	});
+});
 
 app.use(customLogger());
 app.use(

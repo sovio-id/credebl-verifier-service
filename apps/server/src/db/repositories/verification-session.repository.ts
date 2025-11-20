@@ -75,7 +75,7 @@ export class VerificationSessionRepository {
 	/**
 	 * Get verification sessions by state
 	 */
-	async getByState(state: SessionState): Promise<VerificationSession[]> {
+	async getByState(state: string): Promise<VerificationSession[]> {
 		return await prisma.verificationSession.findMany({
 			where: { state },
 			orderBy: { createdAt: "desc" },

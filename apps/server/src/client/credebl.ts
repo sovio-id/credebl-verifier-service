@@ -181,6 +181,57 @@ class CredeblClient {
 	}
 
 	/**
+	 * Get presentation response from CREDEBL
+	 * @param token - Bearer token for authorization
+	 * @param verificationPresentationId - Presentation ID to fetch response for
+	 * @returns Presentation response data
+	 */
+	async getPresentationResponse(
+		token: string,
+		verificationPresentationId: string
+	): Promise<any> {
+		try {
+			appLogger.info('[CredeblClient] Getting presentation response', {
+				clientId: this.clientId,
+				verificationPresentationId,
+			});
+
+			const response = await this.httpClient.get(
+				`/v1/orgs/${this.clientId}/oid4vp/verifier-presentation-response`,
+				{
+					headers: {
+						accept: 'application/json',
+						Authorization: `Bearer ${token}`,
+					},
+					params: {
+						verificationPresentationId,
+					},
+				}
+			);
+
+			if (!response.data) {
+				appLogger.error('[CredeblClient] Invalid presentation response', {
+					data: response.data,
+				});
+				throw new Error('Invalid presentation response from CREDEBL API');
+			}
+
+			appLogger.info('[CredeblClient] Presentation response fetched successfully', {
+				verificationPresentationId,
+			});
+
+			return response.data;
+		} catch (error: any) {
+			appLogger.error('[CredeblClient] Failed to get presentation response', {
+				error: error.message,
+				response: error.response?.data,
+				status: error.response?.status,
+			});
+			throw new Error(`Failed to get CREDEBL presentation response: ${error.message}`);
+		}
+	}
+
+	/**
 	 * Get the HTTP client instance for making authenticated requests
 	 * @param token - Bearer token for authorization
 	 */
