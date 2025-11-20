@@ -6,6 +6,7 @@ class NatsClientService {
 	private connection: NatsConnection | null = null;
 	private isConnecting = false;
 	private readonly codec = StringCodec();
+	private subscriptions = new Map<string, boolean>();
 
 	private get servers() {
 		return process.env.NATS_SERVERS?.split(",") || ["localhost:4223"];
@@ -98,11 +99,125 @@ class NatsClientService {
 		}
 	}
 
+	async request(subject: string, data: any, timeout: number = 15000): Promise<any> {
+		if (!this.connection) {
+			await this.connect();
+		}
+
+		if (!this.connection) {
+			throw new Error("NATS connection not established");
+		}
+
+		try {
+			const payload = JSON.stringify(data);
+			appLogger.info("[NATS] Sending request", {
+				subject,
+				dataSize: payload.length,
+				timeout,
+			});
+
+			const response = await this.connection.request(
+				subject,
+				this.codec.encode(payload),
+				{ timeout }
+			);
+
+			// Decode the raw response first
+			const rawResponse = this.codec.decode(response.data);
+
+			appLogger.info("[NATS] Raw response received", {
+				subject,
+				rawResponse,
+				responseSize: response.data.length,
+			});
+
+			// Try to parse as JSON
+			let responseData;
+			try {
+				responseData = JSON.parse(rawResponse);
+			} catch (parseError) {
+				appLogger.warn("[NATS] Response is not valid JSON, returning raw string", {
+					rawResponse,
+				});
+				responseData = rawResponse;
+			}
+
+			appLogger.info("[NATS] Response parsed", {
+				subject,
+				responseData,
+			});
+
+			return responseData;
+		} catch (error) {
+			appLogger.error("[NATS] Request failed", {
+				subject,
+				error: error instanceof Error ? error.message : "Unknown error",
+			});
+			throw error;
+		}
+	}
+
+	async subscribe(subject: string, handler: (data: any) => void | Promise<void>): Promise<void> {
+		if (!this.connection) {
+			await this.connect();
+		}
+
+		if (!this.connection) {
+			throw new Error("NATS connection not established");
+		}
+
+		// Check if subscription already exists
+		if (this.subscriptions.has(subject)) {
+			appLogger.warn("[NATS] Subscription already exists for subject, skipping", {
+				subject,
+			});
+			return;
+		}
+
+		try {
+			appLogger.info("[NATS] Setting up subscription", {
+				subject,
+			});
+
+			const subscription = this.connection.subscribe(subject);
+			this.subscriptions.set(subject, true);
+
+			(async () => {
+				for await (const msg of subscription) {
+					try {
+						const rawData = this.codec.decode(msg.data);
+						const data = JSON.parse(rawData);
+						await handler(data);
+					} catch (error) {
+						appLogger.error("[NATS] Error processing subscribed message", {
+							subject,
+							error: error instanceof Error ? error.message : "Unknown error",
+						});
+					}
+				}
+				// Clean up subscription tracking when it ends
+				this.subscriptions.delete(subject);
+			})();
+
+			appLogger.info("[NATS] Subscription active", {
+				subject,
+			});
+		} catch (error) {
+			this.subscriptions.delete(subject);
+			appLogger.error("[NATS] Failed to set up subscription", {
+				subject,
+				error: error instanceof Error ? error.message : "Unknown error",
+			});
+			throw error;
+		}
+	}
+
 	async close(): Promise<void> {
 		if (this.connection) {
 			appLogger.info("[NATS] Closing connection");
 			await this.connection.close();
 			this.connection = null;
+			this.subscriptions.clear();
 		}
 	}
 
