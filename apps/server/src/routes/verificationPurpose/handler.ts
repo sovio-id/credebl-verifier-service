@@ -4,44 +4,51 @@ import { verificationPurposeRepository } from "../../db/repositories/verificatio
 import { createVerificationPurposeRoute, getAllVerificationPurposesRoute, getVerificationPurposeByIdRoute, updateVerificationPurposeRoute, deleteVerificationPurposeRoute } from "./verification-purpose.routes";
 import { customLogger, appLogger } from "@verifier-server/logger";
 
-// Define context variables type
 type ContextVariables = {
 	requestId: string;
 };
 
-// Create router
 export const verificationPurposeRoutes = new OpenAPIHono<{ Variables: ContextVariables }>();
-
-// Add logger middleware to this route
 verificationPurposeRoutes.use("*", customLogger());
 
-// Route handlers
 verificationPurposeRoutes.openapi(createVerificationPurposeRoute, async (context) => {
 	try {
 		const body = context.req.valid("json");
 		const requestId = context.get('requestId') as string;
-
-		// Log incoming request
 		appLogger.info("[CREATE] Creating verification purpose", {
 			intent: body.intent,
 			hasVerificationTemplate: !!body.verificationTemplate,
 		}, requestId);
+		const existingPurpose = await verificationPurposeRepository.getByIntent(body.intent);
+
+		if (existingPurpose) {
+			appLogger.warn("[CREATE] Verification purpose with this intent already exists", {
+				intent: body.intent,
+				existingId: existingPurpose.id,
+			}, requestId);
+
+			return context.json(
+				{
+					error: "Intent already exists",
+					message: `Verification purpose with intent '${body.intent}' already exists`,
+				},
+				409,
+			);
+		}
 
 		const purpose = await verificationPurposeRepository.create({
 			intent: body.intent as VerificationIntent,
-			verificationTemplate: body.verificationTemplate as any,
+			verificationTemplate: body.verificationTemplate as JSON,
 		});
-
-		// Log successful creation
 		appLogger.info("[CREATE] Verification purpose created successfully", {
 			id: purpose.id,
 			intent: purpose.intent,
 		}, requestId);
 
 		return context.json(purpose, 201);
+
 	} catch (error) {
 		const requestId = context.get('requestId') as string;
-		// Log error details
 		appLogger.error("[CREATE] Error creating verification purpose", {
 			error: error instanceof Error ? error.message : "Unknown error",
 			stack: error instanceof Error ? error.stack : undefined,

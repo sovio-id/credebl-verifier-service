@@ -9,7 +9,7 @@ export const VerificationIntentEnum = z.enum([
 export const VerificationPurposeSchema = z.object({
 	id: z.string().uuid(),
 	intent: VerificationIntentEnum,
-	proof: z.any().describe("JSON proof data"),
+	proof: z.record(z.string(), z.any()).describe("JSON proof data"),
 });
 
 export const ErrorSchema = z.object({
@@ -32,7 +32,7 @@ export const WebhookPayloadSchema = z.any().openapi({
 	example: {
 		threadId: "abc123-thread-id",
 		state: "done",
-		presentationExchange: {}
+		presentationDetails: {}
 	}
 });
 

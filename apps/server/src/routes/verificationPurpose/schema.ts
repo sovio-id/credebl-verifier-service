@@ -11,17 +11,17 @@ export const VerificationIntentEnum = z.enum([
 export const VerificationPurposeSchema = z.object({
 	id: z.string().uuid(),
 	intent: VerificationIntentEnum,
-	verificationTemplate: z.any().describe("JSON verification template data"),
+	verificationTemplate: z.record(z.string(), z.any()).describe("JSON verification template data"),
 });
 
 export const CreateVerificationPurposeSchema = z.object({
 	intent: VerificationIntentEnum,
-	verificationTemplate: z.any().describe("JSON verification template data"),
+	verificationTemplate: z.record(z.string(), z.any()).describe("JSON verification template data"),
 });
 
 export const UpdateVerificationPurposeSchema = z.object({
 	intent: VerificationIntentEnum.optional(),
-	verificationTemplate: z.any().optional().describe("JSON verification template data"),
+	verificationTemplate: z.record(z.string(), z.any()).optional().describe("JSON verification template data"),
 });
 
 export const ErrorSchema = z.object({

@@ -5,6 +5,7 @@ import { appLogger } from "@verifier-server/logger";
 class NatsSubscriberService {
 	private isInitialized = false;
 	private activeSubscriptions = new Set<string>();
+	private ackCounter = 0;
 
 	/**
 	 * Initialize NATS subscribers
@@ -39,13 +40,16 @@ class NatsSubscriberService {
 	/**
 	 * Handle acknowledgment messages from the other app
 	 */
-	private async handleAcknowledgment(natsSubscriber: any): Promise<void> {
+	private async handleAcknowledgment(data: any): Promise<void> {
 		try {
+			this.ackCounter++;
+			console.log('='.repeat(50));
+			console.log(`📨 [ACK HANDLER #${this.ackCounter}] handleAcknowledgment called`);
 			appLogger.info("[NatsSubscriber] Received acknowledgment", {
-				natsSubscriber,
+				data,
 			});
-			const threadId = natsSubscriber.data.threadId;
-			const ackReceived = natsSubscriber.data.ackReceived;
+			const threadId = data.data.threadId;
+			const ackReceived = data.data.ackReceived;
 			if (!threadId) {
 				appLogger.error("[NatsSubscriber] threadId not found")
 				return;
@@ -62,7 +66,9 @@ class NatsSubscriberService {
 				isAckReceived: ackReceived || true,
 				ackTime: new Date(),
 			});
-			appLogger.info("[NatsSubscriber] isAckReceived state updated successfully")
+			appLogger.info("[NatsSubscriber] isAckReceived state updated successfully");
+			console.log(`✅ [ACK HANDLER #${this.ackCounter}] Processing completed successfully`);
+			console.log('='.repeat(50))
 		} catch (error) {
 			appLogger.error("[NatsSubscriber] Error handling acknowledgment", {
 				error: error instanceof Error ? error.message : "Unknown error",

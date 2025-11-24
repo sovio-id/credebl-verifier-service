@@ -148,13 +148,22 @@ verificationSessionRoutes.openapi(webhookRoute, async (context) => {
 							threadId
 						}
 					}
-					await natsClient.publish("test.subject", payloadToPublish);
-					appLogger.info("[WEBHOOK] Published presentation response to NATS", {
+
+					// Publish to JetStream for guaranteed delivery
+					const jsAck = await natsClient.publishToJetStream("test.subject", payloadToPublish);
+					console.log("jsAck:::::::::::::::::", jsAck);
+
+					appLogger.info("[WEBHOOK] Published presentation response to JetStream", {
 						threadId,
 						subject: "test.subject",
+						stream: jsAck.stream,
+						sequence: jsAck.seq,
 					}, requestId);
+
+					// Note: JetStream guarantees message persistence
+					// The actual listener acknowledgment will come via the verification.ack subscription
 				} catch (natsError) {
-					appLogger.error("[WEBHOOK] Failed to publish presentation response to NATS", {
+					appLogger.error("[WEBHOOK] Failed to publish presentation response to JetStream", {
 						threadId,
 						error: natsError instanceof Error ? natsError.message : "Unknown error",
 					}, requestId);

@@ -1,9 +1,10 @@
-import { connect, StringCodec } from "nats";
+import { connect, StringCodec, type JetStreamClient, type JetStreamPublishOptions, AckPolicy } from "nats";
 import type { NatsConnection } from "nats";
 import { appLogger } from "@verifier-server/logger";
 
 class NatsClientService {
 	private connection: NatsConnection | null = null;
+	private jetstream: JetStreamClient | null = null;
 	private isConnecting = false;
 	private readonly codec = StringCodec();
 	private subscriptions = new Map<string, boolean>();
@@ -37,6 +38,10 @@ class NatsClientService {
 			appLogger.info("[NATS] Connected successfully", {
 				servers: this.connection.getServer(),
 			});
+
+			// Initialize JetStream
+			this.jetstream = this.connection.jetstream();
+			appLogger.info("[NATS] JetStream client initialized");
 
 			this.setupConnectionHandlers();
 		} catch (error) {
@@ -212,11 +217,57 @@ class NatsClientService {
 		}
 	}
 
+	/**
+	 * Publish to JetStream with guaranteed delivery
+	 * Returns acknowledgment from JetStream with stream name and sequence number
+	 */
+	async publishToJetStream(subject: string, data: any, options?: JetStreamPublishOptions): Promise<{ stream: string; seq: number }> {
+		if (!this.connection) {
+			await this.connect();
+		}
+
+		if (!this.jetstream) {
+			throw new Error("JetStream not initialized");
+		}
+
+		try {
+			const payload = JSON.stringify(data);
+			const ack = await this.jetstream.publish(subject, this.codec.encode(payload), options);
+
+			appLogger.info("[NATS] Message published to JetStream", {
+				subject,
+				stream: ack.stream,
+				sequence: ack.seq,
+				dataSize: payload.length,
+				duplicate: ack.duplicate || false,
+			});
+
+			return {
+				stream: ack.stream,
+				seq: ack.seq,
+			};
+		} catch (error) {
+			appLogger.error("[NATS] JetStream publish failed", {
+				subject,
+				error: error instanceof Error ? error.message : "Unknown error",
+			});
+			throw error;
+		}
+	}
+
+	/**
+	 * Get JetStream client for advanced operations
+	 */
+	getJetStream(): JetStreamClient | null {
+		return this.jetstream;
+	}
+
 	async close(): Promise<void> {
 		if (this.connection) {
 			appLogger.info("[NATS] Closing connection");
 			await this.connection.close();
 			this.connection = null;
+			this.jetstream = null;
 			this.subscriptions.clear();
 		}
 	}

@@ -34,6 +34,14 @@ export const createVerificationPurposeRoute = createRoute({
 				},
 			},
 		},
+		409: {
+			description: "Intent already exists",
+			content: {
+				"application/json": {
+					schema: ErrorSchema,
+				},
+			},
+		},
 		500: {
 			description: "Internal server error",
 			content: {
