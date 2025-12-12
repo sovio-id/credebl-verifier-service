@@ -33,15 +33,6 @@ model VerificationSession {
   @@map("verification_sessions")
 }
 
-model VerificationPurpose {
-  id                   String             @id @default(uuid())
-  intent               VerificationIntent
-  verificationTemplate Json
-
-  @@index([intent])
-  @@map("verification_purpose")
-}
-
 model AppIdentifier {
   id         String   @id @default(uuid())
   name       String   @unique

@@ -1,12 +1,12 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { ErrorSchema, VerificationPurposeSchema, WebhookPayloadSchema, WebhookResponseSchema } from "./schema";
+import { ErrorSchema, VerificationSessionResponseSchema, WebhookPayloadSchema, WebhookResponseSchema } from "./schema";
 
 export const createVerificationSessionRoute = createRoute({
 	method: "post",
 	path: "/api/verification-session",
 	tags: ["Verification Sessions"],
 	summary: "Create a new verification session",
-	description: "Creates a new verification session with the specified intent and proof",
+	description: "Creates a new verification session with the specified intent and verification template",
 	request: {
 		query: z.object({
 			intent: z.string().openapi({
@@ -18,13 +18,23 @@ export const createVerificationSessionRoute = createRoute({
 				example: "abcxy123",
 			}),
 		}),
+		body: {
+			content: {
+				"application/json": {
+					schema: z.record(z.string(), z.any()).openapi({
+						description: "Verification template to be used for creating the presentation",
+						example: {},
+					}),
+				},
+			},
+		},
 	},
 	responses: {
 		201: {
 			description: "Verification session created successfully",
 			content: {
 				"application/json": {
-					schema: VerificationPurposeSchema,
+					schema: VerificationSessionResponseSchema,
 				},
 			},
 		},
@@ -37,7 +47,7 @@ export const createVerificationSessionRoute = createRoute({
 			},
 		},
 		404: {
-			description: "Not found - Verification purpose not found for the given intent",
+			description: "Not found - Resource not found",
 			content: {
 				"application/json": {
 					schema: ErrorSchema,

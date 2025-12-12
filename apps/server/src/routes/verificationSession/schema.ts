@@ -6,10 +6,10 @@ export const VerificationIntentEnum = z.enum([
 	"WEB_CHECKING",
 ]);
 
-export const VerificationPurposeSchema = z.object({
-	id: z.string().uuid(),
-	intent: VerificationIntentEnum,
-	proof: z.record(z.string(), z.any()).describe("JSON proof data"),
+export const VerificationSessionResponseSchema = z.object({
+	id: z.string(),
+	intent: z.string(),
+	proof: z.record(z.string(), z.any()).describe("Presentation data from CREDEBL"),
 });
 
 export const ErrorSchema = z.object({

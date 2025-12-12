@@ -18,12 +18,6 @@ export type VerificationSession = {
 	deletedAt: Date | null;
 };
 
-export type VerificationPurpose = {
-	id: string;
-	intent: VerificationIntent;
-	verificationTemplate: any;
-};
-
 // Input types for creating records
 export type CreateVerificationSessionInput = Omit<
 	VerificationSession,
@@ -37,14 +31,10 @@ export type CreateVerificationSessionInput = Omit<
 	responseFetchedAt?: Date | null;
 };
 
-export type CreateVerificationPurposeInput = Omit<VerificationPurpose, "id">;
-
 // Update types
 export type UpdateVerificationSessionInput = Partial<
 	Omit<VerificationSession, "id" | "createdAt" | "updatedAt">
 >;
-
-export type UpdateVerificationPurposeInput = Partial<Omit<VerificationPurpose, "id">>;
 
 // Filter types
 export type VerificationSessionFilter = {
@@ -53,9 +43,4 @@ export type VerificationSessionFilter = {
 	state?: string;
 	isAckReceived?: boolean;
 	isDeleted?: boolean;
-};
-
-export type VerificationPurposeFilter = {
-	id?: string;
-	intent?: VerificationIntent;
 };

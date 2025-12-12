@@ -3,7 +3,6 @@ import { OpenAPIHono } from "@hono/zod-openapi";
 import { cors } from "hono/cors";
 import { swaggerUI } from "@hono/swagger-ui";
 import { createRoute, z } from "@hono/zod-openapi";
-import { verificationPurposeRoutes } from "./routes/verificationPurpose/handler";
 import { customLogger } from "../../../libs/logger/logger";
 import { verificationSessionRoutes } from "./routes/verificationSession/handler";
 import { natsClient } from "./services/nats-client.service";
@@ -67,8 +66,7 @@ app.get("/", (c) => {
 	return c.text("OK");
 });
 
-// Mount verification purpose routes
-app.route("/", verificationPurposeRoutes);
+// Mount verification session routes
 app.route("/", verificationSessionRoutes);
 
 // OpenAPI specification

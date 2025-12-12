@@ -4,7 +4,6 @@ import { customLogger, appLogger } from "@verifier-server/logger";
 import { credeblClient } from "../../client/credebl";
 import { credeblAuthService } from "../../client-auth/credebl-auth";
 import { appIdentifierRepository } from "../../db/repositories/app-identifier.repository";
-import { verificationPurposeRepository } from "../../db/repositories/verification-purpose.repository";
 import { verificationSessionRepository } from "../../db/repositories/verification-session.repository";
 import { natsClient } from "../../services/nats-client.service";
 
@@ -19,6 +18,7 @@ verificationSessionRoutes.openapi(createVerificationSessionRoute, async (context
 	try {
 		const requestId = context.get('requestId') as string;
 		const { intent, appIdentifierId } = context.req.valid('query');
+		const verificationTemplate = await context.req.json();
 
 		appLogger.info("[CREATE] Starting verification session", { intent, appIdentifierId }, requestId);
 
@@ -36,18 +36,6 @@ verificationSessionRoutes.openapi(createVerificationSessionRoute, async (context
 
 		const token = await credeblAuthService.getBearerToken();
 
-		const verificationPurpose = await verificationPurposeRepository.getByIntent(intent as any);
-		if (!verificationPurpose) {
-			appLogger.error("[FETCH] Verification purpose not found", { intent }, requestId);
-			return context.json(
-				{
-					error: "Verification purpose not found",
-					message: `No verification purpose found for intent '${intent}'`,
-				},
-				404,
-			);
-		}
-
 		const verifierId = process.env.CREDEBL_VERIFIER_ID;
 		if (!verifierId) {
 			appLogger.error("[CONFIG] CREDEBL_VERIFIER_ID not configured", {}, requestId);
@@ -63,7 +51,7 @@ verificationSessionRoutes.openapi(createVerificationSessionRoute, async (context
 		const presentationData = await credeblClient.createPresentation(
 			token,
 			verifierId,
-			verificationPurpose.verificationTemplate
+			verificationTemplate
 		);
 
 		appLogger.info("[CREATE] Verification session stored", { threadId: presentationData.threadId }, requestId);
