@@ -1,6 +1,9 @@
-// Prisma client and connection
-export { default as prisma } from "./prisma";
-export { connectDatabase, disconnectDatabase } from "./prisma";
+// Drizzle client and connection
+export { default as db } from "./drizzle";
+export { connectDatabase, disconnectDatabase } from "./drizzle";
+
+// Schema
+export * from "./schema";
 
 // Types
 export * from "./types";

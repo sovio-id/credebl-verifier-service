@@ -1,30 +1,57 @@
-import prisma from "../prisma";
+import db from "../drizzle";
+import { appIdentifiers } from "../schema";
+import { eq, count, desc } from "drizzle-orm";
+import type { AppIdentifier } from "../types";
 
 export class AppIdentifierRepository {
 	async existsById(id: string): Promise<boolean> {
-		const count = await prisma.appIdentifier.count({ where: { id } });
-		return count > 0;
+		const result = await db
+			.select({ count: count() })
+			.from(appIdentifiers)
+			.where(eq(appIdentifiers.id, id));
+		return result[0].count > 0;
 	}
 
-	async getById(id: string) {
-		return await prisma.appIdentifier.findUnique({ where: { id } });
+	async getById(id: string): Promise<AppIdentifier | null> {
+		const result = await db
+			.select()
+			.from(appIdentifiers)
+			.where(eq(appIdentifiers.id, id))
+			.limit(1);
+		return result[0] || null;
 	}
 
-	async getByName(name: string) {
-		return await prisma.appIdentifier.findUnique({ where: { name } });
+	async getByName(name: string): Promise<AppIdentifier | null> {
+		const result = await db
+			.select()
+			.from(appIdentifiers)
+			.where(eq(appIdentifiers.name, name))
+			.limit(1);
+		return result[0] || null;
 	}
 
-	async getByIdentifier(identifier: string) {
-		return await prisma.appIdentifier.findUnique({ where: { identifier } });
+	async getByIdentifier(identifier: string): Promise<AppIdentifier | null> {
+		const result = await db
+			.select()
+			.from(appIdentifiers)
+			.where(eq(appIdentifiers.identifier, identifier))
+			.limit(1);
+		return result[0] || null;
 	}
 
 	async existsByIdentifier(identifier: string): Promise<boolean> {
-		const count = await prisma.appIdentifier.count({ where: { identifier } });
-		return count > 0;
+		const result = await db
+			.select({ count: count() })
+			.from(appIdentifiers)
+			.where(eq(appIdentifiers.identifier, identifier));
+		return result[0].count > 0;
 	}
 
-	async getAll() {
-		return await prisma.appIdentifier.findMany({ orderBy: { createdAt: "desc" } });
+	async getAll(): Promise<AppIdentifier[]> {
+		return await db
+			.select()
+			.from(appIdentifiers)
+			.orderBy(desc(appIdentifiers.createdAt));
 	}
 }
 

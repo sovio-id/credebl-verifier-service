@@ -1,39 +1,28 @@
-import { VerificationIntent } from "@prisma/client";
+import type { VerificationIntent, VerificationSession, NewVerificationSession, AppIdentifier, NewAppIdentifier } from "./schema";
 
-// Re-export Prisma enums for use in the application
-export { VerificationIntent } from "@prisma/client";
-
-// Type definitions for database models
-export type VerificationSession = {
-	id: string;
-	threadId: string;
-	state: string;
-	isAckReceived: boolean;
-	ackTime: Date | null;
-	isDeleted: boolean;
-	isResponseFetched: boolean;
-	responseFetchedAt: Date | null;
-	createdAt: Date;
-	updatedAt: Date;
-	deletedAt: Date | null;
-};
+// Re-export types from schema
+export type { VerificationIntent, VerificationSession, AppIdentifier };
 
 // Input types for creating records
-export type CreateVerificationSessionInput = Omit<
-	VerificationSession,
-	"id" | "createdAt" | "updatedAt" | "isAckReceived" | "ackTime" | "isDeleted" | "deletedAt" | "isResponseFetched" | "responseFetchedAt"
-> & {
-	isAckReceived?: boolean;
-	ackTime?: Date | null;
-	isDeleted?: boolean;
-	deletedAt?: Date | null;
-	isResponseFetched?: boolean;
-	responseFetchedAt?: Date | null;
+export type CreateVerificationSessionInput = Omit<NewVerificationSession, "id" | "createdAt" | "updatedAt"> & {
+	id?: string;
+	createdAt?: Date;
+	updatedAt?: Date;
+};
+
+export type CreateAppIdentifierInput = Omit<NewAppIdentifier, "id" | "createdAt" | "updatedAt"> & {
+	id?: string;
+	createdAt?: Date;
+	updatedAt?: Date;
 };
 
 // Update types
 export type UpdateVerificationSessionInput = Partial<
 	Omit<VerificationSession, "id" | "createdAt" | "updatedAt">
+>;
+
+export type UpdateAppIdentifierInput = Partial<
+	Omit<AppIdentifier, "id" | "createdAt" | "updatedAt">
 >;
 
 // Filter types
@@ -43,4 +32,10 @@ export type VerificationSessionFilter = {
 	state?: string;
 	isAckReceived?: boolean;
 	isDeleted?: boolean;
+};
+
+export type AppIdentifierFilter = {
+	id?: string;
+	name?: string;
+	identifier?: string;
 };

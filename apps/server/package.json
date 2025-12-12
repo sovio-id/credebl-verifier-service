@@ -8,33 +8,25 @@
     "compile": "bun build --compile --minify --sourcemap --bytecode ./src/index.ts --outfile server",
     "dev": "bun run --hot src/index.ts",
     "start": "bun run dist/index.js",
-    "db:generate": "prisma generate",
-    "db:push": "prisma db push",
-    "db:migrate": "prisma migrate dev",
-    "db:migrate:create": "prisma migrate dev --create-only",
-    "db:migrate:deploy": "prisma migrate deploy",
-    "db:migrate:reset": "prisma migrate reset",
-    "db:studio": "prisma studio",
-    "db:seed": "bun run prisma/seed.ts"
+    "db:generate": "drizzle-kit generate",
+    "db:push": "drizzle-kit push",
+    "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
     "@hono/swagger-ui": "^0.5.2",
     "@hono/zod-openapi": "^1.1.4",
-    "@prisma/client": "^6.19.0",
     "dotenv": "^17.2.2",
+    "drizzle-orm": "^0.45.1",
     "hono": "^4.8.2",
     "nats": "^2.29.3",
     "zod": "^4.1.11"
   },
   "devDependencies": {
-    "@types/better-sqlite3": "^7.6.13",
     "@types/bun": "^1.2.6",
     "@verifier-server/config": "workspace:*",
-    "prisma": "^6.19.0",
+    "drizzle-kit": "^0.31.8",
     "tsdown": "^0.15.5",
     "typescript": "^5.8.2"
-  },
-  "prisma": {
-    "seed": "bun run prisma/seed.ts"
   }
 }
