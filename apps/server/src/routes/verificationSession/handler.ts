@@ -17,22 +17,22 @@ verificationSessionRoutes.use("*", customLogger());
 verificationSessionRoutes.openapi(createVerificationSessionRoute, async (context) => {
 	try {
 		const requestId = context.get('requestId') as string;
-		const { intent, appIdentifierId } = context.req.valid('query');
-		const verificationTemplate = await context.req.json();
+		const { intent, responseMode, signerMethod } = context.req.valid('query');
+		// const verificationTemplate = await context.req.json();
 
-		appLogger.info("[CREATE] Starting verification session", { intent, appIdentifierId }, requestId);
+		appLogger.info("[CREATE] Starting verification session", { intent, responseMode, signerMethod }, requestId);
 
-		const appIdentifierExists = await appIdentifierRepository.existsByIdentifier(appIdentifierId);
-		if (!appIdentifierExists) {
-			appLogger.error("[VALIDATE] Invalid appIdentifierId", { appIdentifierId }, requestId);
-			return context.json(
-				{
-					error: "Invalid appIdentifierId",
-					message: `AppIdentifier with id '${appIdentifierId}' does not exist`,
-				},
-				400,
-			);
-		}
+		// const appIdentifierExists = await appIdentifierRepository.existsByIdentifier(appIdentifierId);
+		// if (!appIdentifierExists) {
+		// 	appLogger.error("[VALIDATE] Invalid appIdentifierId", { appIdentifierId }, requestId);
+		// 	return context.json(
+		// 		{
+		// 			error: "Invalid appIdentifierId",
+		// 			message: `AppIdentifier with id '${appIdentifierId}' does not exist`,
+		// 		},
+		// 		400,
+		// 	);
+		// }
 
 		const token = await credeblAuthService.getBearerToken();
 
@@ -48,10 +48,25 @@ verificationSessionRoutes.openapi(createVerificationSessionRoute, async (context
 			);
 		}
 
+		// Determine the signer method: API parameter > .env variable > undefined
+		const methodValue = signerMethod || process.env.CREDEBL_SIGNER_METHOD;
+		
+		const createPresentationConfig: any = { 
+			verifierId,
+			intent,			
+			"responseMode": responseMode,
+		};
+		
+		// Only add requestSigner if method is specified
+		if (methodValue) {
+			createPresentationConfig.requestSigner = {
+				"method": methodValue
+			};
+		}
 		const presentationData = await credeblClient.createPresentation(
 			token,
 			verifierId,
-			verificationTemplate
+			{...createPresentationConfig} 
 		);
 
 		appLogger.info("[CREATE] Verification session stored", { threadId: presentationData.threadId }, requestId);

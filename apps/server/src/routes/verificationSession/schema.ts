@@ -1,9 +1,16 @@
 import { z } from "@hono/zod-openapi";
 
-export const VerificationIntentEnum = z.enum([
-	"AGE_VERIFICATION",
-	"IDENTITY_VERIFICATION",
-	"WEB_CHECKING",
+export const ResponseModeEnum = z.enum([
+	"direct_post",
+	"direct_post.jwt",
+	"dc_api",
+	"dc_api.jwt",
+]);
+
+export const RequestSignerMethodEnum = z.enum([
+	"DID",
+	"X509_P256",
+	"X509_ED25519",
 ]);
 
 export const VerificationSessionResponseSchema = z.object({

@@ -141,7 +141,7 @@ class CredeblClient {
 			});
 
 			const response = await this.httpClient.post<PresentationResponse>(
-				`/v1/orgs/${this.clientId}/oid4vp/presentation`,
+				`/v1/orgs/${this.clientId}/oid4vp/intent-based-verification-presentation`,
 				payload,
 				{
 					headers: {
