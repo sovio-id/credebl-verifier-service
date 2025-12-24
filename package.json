@@ -14,7 +14,8 @@
     "check-types": "turbo check-types",
     "dev:native": "turbo -F native dev",
     "dev:web": "turbo -F web dev",
-    "dev:server": "turbo -F server dev"
+    "dev:server": "turbo -F server dev",
+    "start": "bun run apps/server/dist/index.js"
   },
   "dependencies": {
     "axios": "^1.13.2",
