@@ -17,7 +17,7 @@ COPY packages/config/package.json packages/config/package.json
 # Install all dependencies (root + workspaces)
 # -----------------------------
 RUN bun install
-
+RUN bun install @libsql/client
 # -----------------------------
 # Copy full source code AFTER install
 # -----------------------------
@@ -35,4 +35,6 @@ EXPOSE 3000
 # -----------------------------
 # Run built output
 # -----------------------------
-CMD ["bun", "run", "start"]
+
+# CMD ["bun", "run", "start"]
+CMD ["sh", "-c", "bun run db:generate && bun run db:migrate && bun run start"]
