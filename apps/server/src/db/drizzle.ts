@@ -6,7 +6,7 @@ import * as schema from "./schema";
 const sqlite = new Database(process.env.DATABASE_URL || "./dev.db");
 
 // Enable WAL mode for better concurrency
-sqlite.exec("PRAGMA journal_mode = WAL;");
+// sqlite.exec("PRAGMA journal_mode = WAL;");
 
 const db = drizzle(sqlite, { schema });
 
