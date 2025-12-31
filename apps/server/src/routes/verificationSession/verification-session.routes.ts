@@ -13,7 +13,7 @@ export const createVerificationSessionRoute = createRoute({
 				description: "Verification intent type",
 				example: "WEB_CHECKING",
 			}),
-			responseMode: ResponseModeEnum.default("direct_post.jwt").openapi({
+			responseMode: ResponseModeEnum.optional().openapi({
 				description: "Response mode for the verification session",
 				example: "direct_post.jwt",
 			}),
@@ -21,21 +21,9 @@ export const createVerificationSessionRoute = createRoute({
 				description: "Request signer method (DID, X509_P256, X509_ED25519)",
 				example: "DID",
 			}),
-			// ,appIdentifierId: z.string().openapi({
-			// 	description: "Application identifier value (not UUID, but the identifier field value like 'abcxy123')",
-			// 	example: "abcxy123",
-			// }),
+
 		}),
-		// body: {
-		// 	content: {
-		// 		"application/json": {
-		// 			schema: z.record(z.string(), z.any()).openapi({
-		// 				description: "Verification template to be used for creating the presentation",
-		// 				example: {},
-		// 			}),
-		// 		},
-		// 	},
-		// },
+
 	},
 	responses: {
 		201: {
@@ -79,6 +67,7 @@ export const webhookRoute = createRoute({
 	tags: ["Webhooks"],
 	summary: "Receive webhook from presentation session",
 	description: "Endpoint to receive webhook notifications from CREDEBL presentation sessions",
+	hide: true,
 	request: {
 		body: {
 			content: {

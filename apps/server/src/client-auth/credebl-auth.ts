@@ -22,6 +22,12 @@ class CredeblAuthService {
 	 */
 	async getBearerToken(forceRefresh: boolean = false): Promise<string> {
 		try {
+			appLogger.debug('[CredeblAuth] Getting bearer token', {
+				hasCachedToken: !!this.cachedToken,
+				isTokenValid: this.isTokenValid(),
+				forceRefresh,
+			});
+			
 			// Return cached token if still valid
 			if (!forceRefresh && this.cachedToken && this.isTokenValid()) {
 				appLogger.debug('[CredeblAuth] Using cached token');
@@ -51,7 +57,11 @@ class CredeblAuthService {
 			appLogger.info('[CredeblAuth] Bearer token cached successfully', {
 				tokenLength: this.cachedToken.length,
 				expiresIn: tokenData.expires_in,
+				expiresInUsed: expiresIn,
+				expiresInSeconds: expiresIn,
 				willExpireAt: new Date(this.tokenExpiryTime).toISOString(),
+				currentTime: new Date().toISOString(),
+				timeUntilExpiry: Math.floor((this.tokenExpiryTime - Date.now()) / 1000) + ' seconds',
 			});
 
 			return this.cachedToken;
@@ -112,9 +122,18 @@ class CredeblAuthService {
 	 */
 	private isTokenValid(): boolean {
 		if (!this.tokenExpiryTime) {
+			appLogger.debug('[CredeblAuth] No token expiry time set');
 			return false;
 		}
-		const isValid = Date.now() < this.tokenExpiryTime;
+		const now = Date.now();
+		const isValid = now < this.tokenExpiryTime;
+
+		appLogger.debug('[CredeblAuth] Token validity check', {
+			currentTime: new Date(now).toISOString(),
+			expiryTime: new Date(this.tokenExpiryTime).toISOString(),
+			isValid,
+			timeRemaining: Math.floor((this.tokenExpiryTime - now) / 1000) + ' seconds',
+		});
 
 		if (!isValid) {
 			appLogger.debug('[CredeblAuth] Cached token has expired');

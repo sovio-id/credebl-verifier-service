@@ -3,7 +3,6 @@ import { createVerificationSessionRoute, webhookRoute } from "./verification-ses
 import { customLogger, appLogger } from "@verifier-server/logger";
 import { credeblClient } from "../../client/credebl";
 import { credeblAuthService } from "../../client-auth/credebl-auth";
-import { appIdentifierRepository } from "../../db/repositories/app-identifier.repository";
 import { verificationSessionRepository } from "../../db/repositories/verification-session.repository";
 import { natsClient } from "../../services/nats-client.service";
 
@@ -22,18 +21,6 @@ verificationSessionRoutes.openapi(createVerificationSessionRoute, async (context
 
 		appLogger.info("[CREATE] Starting verification session", { intent, responseMode, signerMethod }, requestId);
 
-		// const appIdentifierExists = await appIdentifierRepository.existsByIdentifier(appIdentifierId);
-		// if (!appIdentifierExists) {
-		// 	appLogger.error("[VALIDATE] Invalid appIdentifierId", { appIdentifierId }, requestId);
-		// 	return context.json(
-		// 		{
-		// 			error: "Invalid appIdentifierId",
-		// 			message: `AppIdentifier with id '${appIdentifierId}' does not exist`,
-		// 		},
-		// 		400,
-		// 	);
-		// }
-
 		const token = await credeblAuthService.getBearerToken();
 
 		const verifierId = process.env.CREDEBL_VERIFIER_ID;
@@ -48,13 +35,14 @@ verificationSessionRoutes.openapi(createVerificationSessionRoute, async (context
 			);
 		}
 
-		// Determine the signer method: API parameter > .env variable > undefined
+		const responseModeValue = responseMode || process.env.CREDEBL_RESPONSE_MODE || "direct_post.jwt";
+		
 		const methodValue = signerMethod || process.env.CREDEBL_SIGNER_METHOD;
 		
 		const createPresentationConfig: any = { 
 			verifierId,
 			intent,			
-			"responseMode": responseMode,
+			"responseMode": responseModeValue,
 		};
 		
 		// Only add requestSigner if method is specified
