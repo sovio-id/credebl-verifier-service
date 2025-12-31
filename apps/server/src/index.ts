@@ -5,23 +5,20 @@ import { swaggerUI } from "@hono/swagger-ui";
 import { createRoute, z } from "@hono/zod-openapi";
 import { customLogger } from "../../../libs/logger/logger";
 import { verificationSessionRoutes } from "./routes/verificationSession/handler";
-import { natsClient } from "./services/nats-client.service";
 import { natsSubscriberService } from "./services/nats-subscriber.service";
 import { appLogger } from "../../../libs/logger/logger";
 
 const app = new OpenAPIHono();
 
-// Initialize NATS connection and subscribers
-natsClient.connect()
-	.then(() => {
-		// Initialize NATS subscribers after connection is established
-		return natsSubscriberService.initialize();
-	})
-	.catch((error) => {
+async() => {
+	try{
+		await natsSubscriberService.initialize();
+	} catch(error) {
 		appLogger.error("[STARTUP] Failed to initialize NATS", {
 			error: error instanceof Error ? error.message : "Unknown error",
 		});
-	});
+	}
+}
 
 app.use(customLogger());
 app.use(

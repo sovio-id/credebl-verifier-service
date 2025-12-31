@@ -16,10 +16,12 @@
   "dependencies": {
     "@hono/swagger-ui": "^0.5.2",
     "@hono/zod-openapi": "^1.1.4",
+    "@nats-io/jetstream": "^3.3.0",
+    "@nats-io/nats-core": "^3.3.0",
+    "@nats-io/transport-node": "^3.3.0",
     "dotenv": "^17.2.2",
     "drizzle-orm": "^0.45.1",
     "hono": "^4.8.2",
-    "nats": "^2.29.3",
     "zod": "^4.1.11"
   },
   "devDependencies": {

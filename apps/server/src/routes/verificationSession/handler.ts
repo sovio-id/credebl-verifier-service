@@ -4,7 +4,7 @@ import { customLogger, appLogger } from "@verifier-server/logger";
 import { credeblClient } from "../../client/credebl";
 import { credeblAuthService } from "../../client-auth/credebl-auth";
 import { verificationSessionRepository } from "../../db/repositories/verification-session.repository";
-import { natsClient } from "../../services/nats-client.service";
+import { ensureStreamExists, publishToJetStream } from "@/services/nats";
 
 type ContextVariables = {
 	requestId: string;
@@ -140,13 +140,14 @@ verificationSessionRoutes.openapi(webhookRoute, async (context) => {
 						}
 					}
 
+					const streamName = "photoId";//"test.subject";
+					await ensureStreamExists(streamName);
 					// Publish to JetStream for guaranteed delivery
-					const jsAck = await natsClient.publishToJetStream("test.subject", payloadToPublish);
-					console.log("jsAck:::::::::::::::::", jsAck);
+					const jsAck = await publishToJetStream(streamName, payloadToPublish);					
 
 					appLogger.info("[WEBHOOK] Published presentation response to JetStream", {
 						threadId,
-						subject: "test.subject",
+						subject: streamName,
 						stream: jsAck.stream,
 						sequence: jsAck.seq,
 					}, requestId);
