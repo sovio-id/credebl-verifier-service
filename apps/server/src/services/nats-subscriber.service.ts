@@ -47,8 +47,12 @@ class NatsSubscriberService {
 			appLogger.info("[NatsSubscriber] Initializing subscribers");
 
 			// Subscribe to acknowledgment subject from the other app
-			const subject = "verification.ack";
-			await subscribe(subject, this.handleAcknowledgment.bind(this));
+			const subject_ack = process.env.STREAM_ACK_DATA?? "verification.ack";
+			await subscribe(subject_ack, this.handleAcknowledgment.bind(this));
+
+			const subject_purged = process.env.STREAM_DATA_PURGED?? "presentation.purged";
+			await subscribe(subject_purged, this.handlePurgedData.bind(this));
+
 			appLogger.info("[NatsSubscriber] All subscribers initialized successfully");
 		} catch (error) {
 			appLogger.error("[NatsSubscriber] Failed to initialize", {
@@ -92,6 +96,45 @@ class NatsSubscriberService {
 			console.log('='.repeat(50))
 		} catch (error) {
 			appLogger.error("[NatsSubscriber] Error handling acknowledgment", {
+				error: error instanceof Error ? error.message : "Unknown error",
+				stack: error instanceof Error ? error.stack : undefined,
+			});
+		}
+	}
+
+		/**
+	 * Handle purged messages from the other app
+	 */
+	private async handlePurgedData(data: any): Promise<void> {
+		try {
+			
+			console.log('='.repeat(50));
+			
+			appLogger.info("[NatsSubscriber] Received purged data acknowledgment", {
+				data,
+			});
+			const threadId = data.data.threadId;
+			if (!threadId) {
+				appLogger.error("[NatsSubscriber] threadId not found")
+				return;
+			}
+			const session = await verificationSessionRepository.getByThreadId(threadId);
+			if (!session) {
+				appLogger.error("[NatsSubscriber] Session not found", {
+					threadId,
+				});
+				return;
+			}
+			// Update the session with acknowledgment details
+			await verificationSessionRepository.update(session.id, {
+				isDeleted: true,
+				deletedAt: new Date(),
+			});
+			appLogger.info("[NatsSubscriber] isDeleted state updated successfully");
+			// console.log(`✅ [ACK HANDLER #${this.ackCounter}] Processing completed successfully`);
+			console.log('='.repeat(50))
+		} catch (error) {
+			appLogger.error("[NatsSubscriber] Error handling purged data acknowledgment", {
 				error: error instanceof Error ? error.message : "Unknown error",
 				stack: error instanceof Error ? error.stack : undefined,
 			});

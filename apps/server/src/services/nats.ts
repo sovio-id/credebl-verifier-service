@@ -1,8 +1,9 @@
-import { connect, type NatsConnection } from "@nats-io/transport-node";
+import { connect, nanos, type NatsConnection } from "@nats-io/transport-node";
 // import { NatsConnection } from "@nats-io/nats-core";
-import { jetstream, jetstreamManager, type JetStreamClient, type JetStreamPublishOptions } from "@nats-io/jetstream";
+import { AckPolicy, DeliverPolicy, jetstream, jetstreamManager, RetentionPolicy, type JetStreamClient, type JetStreamManager, type JetStreamPublishOptions } from "@nats-io/jetstream";
 import assert from "node:assert";
 import { appLogger } from "@verifier-server/logger";
+import { biometricRepository } from "@/foreign-db/repositories/biometric.repository";
 
 const sc = new TextEncoder();
 const sd = new TextDecoder();
@@ -14,22 +15,24 @@ type NatsServerConfig = {
     pass: string;
 };
 
-const serverMap = new Map<string, NatsServerConfig>([
-    // [
-    //     "hub",
-    //     { servers: "10.0.0.9:4222", user: "sys", pass: "sys_password" },
-    // ],
-    // [
-    //     "del",
-    //     { servers: "10.0.0.10:4221", user: "sys", pass: "sys_password" },
-    // ],
+
+		if (!process.env.NATS_SERVERS || !process.env.NATS_USER || !process.env.NATS_PASS) {
+			appLogger.error('[NATS] Missing required environment variables', {
+				hasNatsServers: !!process.env.NATS_SERVERS,
+				hasNatsUser: !!process.env.NATS_USER,
+				hasNatsPass: !!process.env.NATS_PASS,
+			});
+			throw new Error('NATS configuration is incomplete. Please check environment variables.');
+		}
+
+const serverMap = new Map<string, NatsServerConfig>([    
     [
-        "blr",
-        { servers: "10.0.0.232:4221", user: "sys", pass: "sys_password" },
+        "leaf",
+        { servers: process.env.NATS_SERVERS , user: process.env.NATS_USER, pass: process.env.NATS_PASS },
     ]
 ]);
 
-export async function getNATSConnection(server = "blr") {
+export async function getNATSConnection(server = "leaf") {
     const hubConfig = serverMap.get(server);
 
     if (nc) {
@@ -37,7 +40,7 @@ export async function getNATSConnection(server = "blr") {
         return nc;
     }
 
-    console.log(`Connecting to NATS - server :${JSON.stringify(hubConfig)}`);
+    console.log(`Connecting to NATS - server :${JSON.stringify(hubConfig?.servers)}`);
     nc = await connect(hubConfig);
     console.log(`Successfully Connected to NATS ${nc.getServer()}`);
     return nc;
@@ -63,12 +66,11 @@ function doSomething(x: unknown) {
 }
 
 
-export async function ensureStreamExists(streamName: string) {
-    const nc = await getNATSConnection();
-    const jsm = await jetstreamManager(nc);
+export async function ensureStreamExists(jsm: JetStreamManager, streamName: string) {    
 
      // ensure the stream exists
     try {
+    //    await jsm.streams.delete(streamName);
         const details = await jsm.streams.info(streamName);
         console.log(`Stream ${streamName} already exists`, details);
     } catch (err) {
@@ -76,9 +78,30 @@ export async function ensureStreamExists(streamName: string) {
         await jsm.streams.add({
             name: streamName,
             subjects: [`${streamName}.*`],
+            retention: RetentionPolicy.Workqueue,
         });
     }
 }
+
+    export async function ensureConsumer(
+    jsm: JetStreamManager,
+    stream: string,
+    consumer: string
+    ) {
+    try {
+    //    await jsm.consumers.delete(stream, consumer);
+        await jsm.consumers.info(stream, consumer);
+        console.log(`[NATS] Consumer '${consumer}' already exists`);
+    } catch {
+        console.log(`[NATS] Creating consumer '${consumer}'`);
+
+        await jsm.consumers.add(stream, {
+        durable_name: consumer,
+        ack_policy: AckPolicy.Explicit,
+        deliver_policy: DeliverPolicy.All       
+        });
+    }
+    }
 
     /**
      * Publish to JetStream with guaranteed delivery
@@ -93,7 +116,7 @@ export async function ensureStreamExists(streamName: string) {
      const js = await getJetStreamClient();
 
     const ack = await js.publish(
-        `${subject}.created`,
+        `${subject}`,
         sc.encode(JSON.stringify(payload))
     );
     
@@ -122,12 +145,12 @@ export async function ensureStreamExists(streamName: string) {
 
     
 
-export function assertDefined<T>(
-    v: T,
-    msg = "Value must be defined"
-): asserts v is NonNullable<T> {
-    assert(v !== null && v !== undefined, msg);
-}
+    export function assertDefined<T>(
+        v: T,
+        msg = "Value must be defined"
+    ): asserts v is NonNullable<T> {
+        assert(v !== null && v !== undefined, msg);
+    }
 
 
 	export async function subscribe(subject: string, handler: (data: any) => void | Promise<void>): Promise<void> {
@@ -137,7 +160,7 @@ export function assertDefined<T>(
 				subject,
 			});
         const nc =  await getNATSConnection();
-			const subscription = nc .subscribe(subject);
+			const subscription = nc.subscribe(subject);
 
 			(async () => {
 				for await (const msg of subscription) {
@@ -165,3 +188,56 @@ export function assertDefined<T>(
 			throw error;
 		}
 	}
+
+
+    export async function initializeConsumer() {
+        try {
+            appLogger.info("[NATS] Initializing NATS Consumer...");
+
+            const nc = await getNATSConnection();
+            const jsm = await jetstreamManager(nc);
+            // Ensure required streams exist
+
+            const stream = process.env.STREAM_NAME?? "presentation";
+            const consumer = "airport_verifier_consumer";    
+           
+            await ensureStreamExists(jsm, stream);
+            await ensureConsumer(jsm, stream, consumer);
+                              
+            const js = jetstream(nc);
+
+             // retrieve an existing consumer
+               const c = await js.consumers.get(stream, consumer);
+
+               //TODO: Check better way to consume data
+            while (true) {
+            console.log("waiting for messages to consume...");
+            const messages = await c.consume();
+            
+            try {
+                for await (const m of messages) {
+                console.log(`\nReceived message seq# ${m.seq} :: on subject ${m.subject}:`);
+                console.log(new TextDecoder().decode(m.data));
+                const data = JSON.parse(new TextDecoder().decode(m.data));
+                const session = await biometricRepository.create({
+                    boardingString: "sample_boarding_string",
+                    faceB64: new TextDecoder().decode(m.data),
+                    rawData: data,
+                });
+                console.log("Inserted biometric data:", session);                                           
+                m.ack();
+
+                }
+            } catch (err) {
+                console.log(`consume failed: ${err.message}`);
+            }
+            }
+
+            appLogger.info("[NATS] NATS Consumer initialized successfully");
+        } catch (error) {
+            appLogger.error("[NATS] Failed to initialize NATS Consumer", {
+                error: error instanceof Error ? error.message : "Unknown error",
+            });
+            throw error;
+        }
+    }   

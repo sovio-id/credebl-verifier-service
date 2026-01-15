@@ -140,10 +140,12 @@ verificationSessionRoutes.openapi(webhookRoute, async (context) => {
 						}
 					}
 
-					const streamName = "photoId";//"test.subject";
-					await ensureStreamExists(streamName);
+					const streamName = process.env.STREAM_NAME??""; //"photoId";//"test.subject";
+					const subjectName = `${streamName}.${process.env.SUBMIT_PRESENTATION??"submit.presentation"}`; //"photoId";//"test.subject";
+					
+					//await ensureStreamExists(streamName);
 					// Publish to JetStream for guaranteed delivery
-					const jsAck = await publishToJetStream(streamName, payloadToPublish);					
+					const jsAck = await publishToJetStream(subjectName, payloadToPublish);					
 
 					appLogger.info("[WEBHOOK] Published presentation response to JetStream", {
 						threadId,

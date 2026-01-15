@@ -67,7 +67,7 @@ export const webhookRoute = createRoute({
 	tags: ["Webhooks"],
 	summary: "Receive webhook from presentation session",
 	description: "Endpoint to receive webhook notifications from CREDEBL presentation sessions",
-	hide: true,
+	// hide: true,
 	request: {
 		body: {
 			content: {
