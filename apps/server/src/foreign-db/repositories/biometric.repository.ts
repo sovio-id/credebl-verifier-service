@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { pgDb } from "../drizzle";
 import { biometricData } from "../schema";
 
@@ -12,7 +13,9 @@ export class BiometricRepository {
    * Insert biometric data
    */
   async create(input: CreateBiometricInput) {
-    const [row] = await pgDb
+    await pgDb.execute(sql`SELECT 1`);
+    console.log("✅ Database connected successfully");
+       const [row] = await pgDb
       .insert(biometricData)
       .values({
         boardingString: input.boardingString,

@@ -216,16 +216,21 @@ export async function ensureStreamExists(jsm: JetStreamManager, streamName: stri
             
             try {
                 for await (const m of messages) {
-                console.log(`\nReceived message seq# ${m.seq} :: on subject ${m.subject}:`);
-                console.log(new TextDecoder().decode(m.data));
+                console.log(`\nReceived message seq# ${m.seq} :: on subject ${m.subject}:`);                               
                 const data = JSON.parse(new TextDecoder().decode(m.data));
+                console.log(`Boarding string data: ${data.boardingPass.output.boardingPass.barcode_string}`);
+                try {
                 const session = await biometricRepository.create({
                     boardingString: "sample_boarding_string",
-                    faceB64: new TextDecoder().decode(m.data),
+                    faceB64: 'test',//new TextDecoder().decode(m.data),
                     rawData: data,
                 });
                 console.log("Inserted biometric data:", session);                                           
                 m.ack();
+                 } catch (err) {
+                        console.log(`airport gallery insertion failed: ${err.message}`);
+                         m.ack();
+                }
 
                 }
             } catch (err) {
