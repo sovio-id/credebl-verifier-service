@@ -77,7 +77,7 @@ export async function ensureStreamExists(jsm: JetStreamManager, streamName: stri
         console.log(`Stream ${streamName} does not exist. Creating...`);
         await jsm.streams.add({
             name: streamName,
-            subjects: [`${streamName}.*`],
+            subjects: [`${streamName}.>`],
             retention: RetentionPolicy.Workqueue,
         });
     }
@@ -86,19 +86,21 @@ export async function ensureStreamExists(jsm: JetStreamManager, streamName: stri
     export async function ensureConsumer(
     jsm: JetStreamManager,
     stream: string,
-    consumer: string
+    consumer: string,
+    subjects?: string[]
     ) {
     try {
     //    await jsm.consumers.delete(stream, consumer);
-        await jsm.consumers.info(stream, consumer);
-        console.log(`[NATS] Consumer '${consumer}' already exists`);
+        const consumerIfo = await jsm.consumers.info(stream, consumer);
+        console.log(`[NATS] Consumer '${consumer}' already exists`, consumerIfo);
     } catch {
         console.log(`[NATS] Creating consumer '${consumer}'`);
 
         await jsm.consumers.add(stream, {
         durable_name: consumer,
         ack_policy: AckPolicy.Explicit,
-        deliver_policy: DeliverPolicy.All       
+        deliver_policy: DeliverPolicy.All,
+        "filter_subjects": subjects,       
         });
     }
     }
@@ -198,16 +200,17 @@ export async function ensureStreamExists(jsm: JetStreamManager, streamName: stri
             const jsm = await jetstreamManager(nc);
             // Ensure required streams exist
 
-            const stream = process.env.STREAM_NAME?? "presentation";
-            const consumer = "airport_verifier_consumer";    
+            const consumerStream = process.env.STREAM_NAME??"presentation";
+            const consumer = process.env.PRESENTATION_CONSUMER??"airport_verifier_consumer";
+            const filter_subjects = [`${consumerStream}.${process.env.SUBJECT_SUBMIT??"submit"}`];
            
-            await ensureStreamExists(jsm, stream);
-            await ensureConsumer(jsm, stream, consumer);
+            await ensureStreamExists(jsm, consumerStream);
+            await ensureConsumer(jsm, consumerStream, consumer, filter_subjects);
                               
             const js = jetstream(nc);
 
              // retrieve an existing consumer
-               const c = await js.consumers.get(stream, consumer);
+               const c = await js.consumers.get(consumerStream, consumer);
 
                //TODO: Check better way to consume data
             while (true) {
@@ -225,11 +228,114 @@ export async function ensureStreamExists(jsm: JetStreamManager, streamName: stri
                     faceB64: 'test',//new TextDecoder().decode(m.data),
                     rawData: data,
                 });
-                console.log("Inserted biometric data:", session);                                           
+                console.log("Inserted biometric data:", session);    
+                const sessionId = data.metadata.threadId;  
+                
+                const notifyStream = process.env.STREAM_NOTIFY??"notify";
+                const subjectName = `${notifyStream}.${process.env.SUBJECT_PRESENTATION}.${process.env.SUBJECT_ACK}.${process.env.AIRPORT_CODE??""}.${sessionId}`; 
+                await ensureStreamExists(jsm, notifyStream);
+
+                const payloadToPublish = {
+                    sessionId: sessionId,
+                    status: "RECEIVED",
+                    timestamp: new Date().toISOString(),
+                    airportCode: process.env.AIRPORT_CODE??"",
+                }
+                                    
+                //await ensureStreamExists(streamName);
+                // Publish to JetStream for guaranteed delivery
+                const jsAck = await publishToJetStream(subjectName, payloadToPublish);					
+                
+                appLogger.info("[WEBHOOK] Published presentation response to JetStream", {
+                    threadId: sessionId,
+                    subject: subjectName,
+                    stream: jsAck.stream,
+                    sequence: jsAck.seq,
+                   },  sessionId);
+                                                                                                                 
                 m.ack();
                  } catch (err) {
-                        console.log(`airport gallery insertion failed: ${err.message}`);
-                         m.ack();
+                        console.log(`airport gallery insertion failed: ${err.message}`);                     
+                }
+
+                }
+            } catch (err) {
+                console.log(`consume failed: ${err.message}`);
+            }
+            }
+
+            appLogger.info("[NATS] NATS Consumer initialized successfully");
+        } catch (error) {
+            appLogger.error("[NATS] Failed to initialize NATS Consumer", {
+                error: error instanceof Error ? error.message : "Unknown error",
+            });
+            throw error;
+        }
+    }   
+
+
+        export async function initializeRevokeConsentConsumer() {
+        try {
+            appLogger.info("[NATS] Initializing NATS Consumer for revoke consent...");
+
+            const nc = await getNATSConnection();
+            const jsm = await jetstreamManager(nc);
+            // Ensure required streams exist
+
+            const consumerStream = process.env.STREAM_NAME??"presentation";
+            const consumer = process.env.CONSENT_REVOCATION_CONSUMER??"consent_revocation_consumer";    
+            const filter_subjects = [`${consumerStream}.${process.env.SUBJECT_CONSENT??"consent"}.${process.env.SUBJECT_REVOKE??"revoke"}`];
+           
+            await ensureStreamExists(jsm, consumerStream);
+           
+            await ensureStreamExists(jsm, consumerStream);
+            await ensureConsumer(jsm, consumerStream, consumer, filter_subjects);
+                              
+            const js = jetstream(nc);
+
+             // retrieve an existing consumer
+               const c = await js.consumers.get(consumerStream, consumer);
+
+               //TODO: Check better way to consume data
+            while (true) {
+            console.log("waiting for messages to consume...");
+            const messages = await c.consume();
+            
+            try {
+                for await (const m of messages) {
+                console.log(`\nReceived message seq# ${m.seq} :: on subject ${m.subject}:`);                               
+                const data = JSON.parse(new TextDecoder().decode(m.data));
+                console.log(`Session Data: ${data}`);
+                try {
+               /// ------ Logic to delete biometric data for the sessionId ------
+                const sessionId = data.sessionId;  
+                
+                
+                const notifyStream = process.env.STREAM_NOTIFY??"notify";
+                const subjectName = `${notifyStream}.${process.env.SUBJECT_CONSENT}.${process.env.SUBJECT_REVOKED}.${process.env.AIRPORT_CODE??""}.${sessionId}`; 
+                await ensureStreamExists(jsm, notifyStream);
+
+                const payloadToPublish = {
+                    sessionId: sessionId,
+                    status: "RECEIVED",
+                    timestamp: new Date().toISOString(),
+                    airportCode: process.env.AIRPORT_CODE??"",
+                }
+                                    
+                //await ensureStreamExists(streamName);
+                // Publish to JetStream for guaranteed delivery
+                const jsAck = await publishToJetStream(subjectName, payloadToPublish);					
+                
+                appLogger.info("[WEBHOOK] Published presentation response to JetStream", {
+                    threadId: sessionId,
+                    subject: subjectName,
+                    stream: jsAck.stream,
+                    sequence: jsAck.seq,
+                   },  sessionId);
+                                                                                                                 
+                m.ack();
+                 } catch (err) {
+                        console.log(`airport gallery insertion failed: ${err.message}`);                     
                 }
 
                 }

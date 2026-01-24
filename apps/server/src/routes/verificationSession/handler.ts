@@ -1,5 +1,5 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { createVerificationSessionRoute, webhookRoute } from "./verification-session.routes";
+import { createVerificationSessionRoute, webhookRoute, consnetRevocationRoute, notifyRoute } from "./verification-session.routes";
 import { customLogger, appLogger } from "@verifier-server/logger";
 import { credeblClient } from "../../client/credebl";
 import { credeblAuthService } from "../../client-auth/credebl-auth";
@@ -86,7 +86,7 @@ verificationSessionRoutes.openapi(createVerificationSessionRoute, async (context
 
 verificationSessionRoutes.openapi(webhookRoute, async (context) => {
 	try {
-		const requestId = context.get('requestId') as string;
+		const requestId = context.get('requestId') as string;		
 		const webhookPayload = await context.req.json();
 		const presentationId = webhookPayload.data.id
 		const threadId = webhookPayload?.data?.authorizationRequestId;
@@ -141,7 +141,7 @@ verificationSessionRoutes.openapi(webhookRoute, async (context) => {
 					}
 
 					const streamName = process.env.STREAM_NAME??""; //"photoId";//"test.subject";
-					const subjectName = `${streamName}.${process.env.SUBMIT_PRESENTATION??"submit.presentation"}`; //"photoId";//"test.subject";
+					const subjectName = `${streamName}.${process.env.SUBJECT_SUBMIT??"submit.presentation"}`; //"photoId";//"test.subject";
 					
 					//await ensureStreamExists(streamName);
 					// Publish to JetStream for guaranteed delivery
@@ -182,6 +182,126 @@ verificationSessionRoutes.openapi(webhookRoute, async (context) => {
 		return context.json(
 			{
 				error: "Failed to process webhook",
+				message: error instanceof Error ? error.message : "Unknown error",
+			},
+			500,
+		);
+	}
+});
+
+verificationSessionRoutes.openapi(notifyRoute, async (context) => {
+	try {
+		const requestId = context.get('requestId') as string;
+		const { sessionId } = context.req.valid('param');
+		const { eventType } = context.req.valid('query');
+
+		appLogger.info("[NOTIFY] Publishing notification", { sessionId, eventType }, requestId);
+
+		const notifyStream = process.env.STREAM_NOTIFY ?? "notify";
+		const airportCode = process.env.AIRPORT_CODE ?? "";
+
+		let subjectName: string;
+
+		// Build subject name based on eventType
+		switch (eventType) {
+			case "DATA_DELIVERED":
+				subjectName = `${notifyStream}.${process.env.SUBJECT_PRESENTATION}.${process.env.SUBJECT_ACK}.${airportCode}.${sessionId}`;
+				break;
+			case "DATA_PURGED":
+				subjectName = `${notifyStream}.${process.env.SUBJECT_PRESENTATION}.${process.env.SUBJECT_PURGED ?? "purged"}.${airportCode}.${sessionId}`;
+				break;
+			case "CONSENT_REVOKED":
+				subjectName = `${notifyStream}.${process.env.SUBJECT_CONSENT}.${process.env.SUBJECT_REVOKED ?? "revoked"}.${airportCode}.${sessionId}`;
+				break;
+			default:
+				throw new Error(`Unknown eventType: ${eventType}`);
+		}
+
+		appLogger.info("[NOTIFY] Publishing to subject", { subjectName, eventType }, requestId);
+
+		const ack = await publishToJetStream(subjectName, {
+			sessionId,
+			timestamp: new Date().toISOString(),
+			type: eventType,
+		});
+
+		appLogger.info("[NOTIFY] Notification published successfully", {
+			sessionId,
+			eventType,
+			stream: ack.stream,
+			sequence: ack.seq,
+		}, requestId);
+
+		return context.json(
+			{
+				success: true,
+				message: `${eventType} notification published successfully`,
+				stream: ack.stream,
+				sequence: ack.seq,
+			},
+			200,
+		);
+	} catch (error) {
+		const requestId = context.get('requestId') as string;
+		appLogger.error("[NOTIFY] Failed to publish notification", {
+			error: error instanceof Error ? error.message : "Unknown error",
+			stack: error instanceof Error ? error.stack : undefined,
+		}, requestId);
+
+		return context.json(
+			{
+				error: "Failed to publish notification",
+				message: error instanceof Error ? error.message : "Unknown error",
+			},
+			500,
+		);
+	}
+});
+
+verificationSessionRoutes.openapi(consnetRevocationRoute, async (context) => {
+	try {
+		const requestId = context.get('requestId') as string;
+		const { sessionId } = context.req.valid('param');
+
+		appLogger.info("[REVOKE_CONSENT] Publishing request for consent revocation", { sessionId }, requestId);
+
+		const presentationStream = process.env.STREAM_NAME ?? "presentation";
+		const subjectConsentRevocation = `${process.env.SUBJECT_CONSENT ?? "consent"}.${process.env.SUBJECT_REVOKE ?? "revoke"}`;
+
+		const subjectName = `${presentationStream}.${subjectConsentRevocation}`;
+
+		appLogger.info("[REVOKE_CONSENT] Publishing to subject", { subjectName }, requestId);
+
+		const ack = await publishToJetStream(subjectName, {
+			sessionId,
+			timestamp: new Date().toISOString()
+		});
+
+		appLogger.info("[REVOKE_CONSENT] Consent revocation request published successfully", {
+			sessionId,
+			stream: ack.stream,
+			sequence: ack.seq,
+		}, requestId);
+
+		return context.json(
+			{
+				success: true,
+				message: "Consent revocation request published successfully",
+				stream: ack.stream,
+				sequence: ack.seq,
+			},
+			200,
+		);
+	} catch (error) {
+		const requestId = context.get('requestId') as string;
+		appLogger.error("[REVOKE_CONSENT] Failed to publish consent revocation request", {
+			error: error instanceof Error ? error.message : "Unknown error",
+			stack: error instanceof Error ? error.stack : undefined,
+		}, requestId);
+
+		return context.json(
+			{
+				error: "Failed to publish consent revocation request",
 				message: error instanceof Error ? error.message : "Unknown error",
 			},
 			500,

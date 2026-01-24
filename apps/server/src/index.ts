@@ -35,7 +35,7 @@ async function initSubscribers() {
   }
 }
 
-await initSubscribers();
+// await initSubscribers();
  initializeConsumer();
 
 app.use(customLogger());

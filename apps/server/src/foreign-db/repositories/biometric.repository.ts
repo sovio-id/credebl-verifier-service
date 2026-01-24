@@ -13,7 +13,7 @@ export class BiometricRepository {
    * Insert biometric data
    */
   async create(input: CreateBiometricInput) {
-    await pgDb.execute(sql`SELECT 1`);
+    // await pgDb.execute(sql`SELECT 1`);
     console.log("✅ Database connected successfully");
        const [row] = await pgDb
       .insert(biometricData)
@@ -26,7 +26,7 @@ export class BiometricRepository {
 
     return row;
   }
-
+    
 }
 
 export const biometricRepository = new BiometricRepository();
