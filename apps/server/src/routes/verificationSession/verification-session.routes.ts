@@ -162,53 +162,53 @@ export const notifyRoute = createRoute({
 	},
 });
 
-export const consnetRevocationRoute = createRoute({
-	method: "post",
-	path: "/api/verification-session/{sessionId}/revoke-consent",
-	tags: ["Verification Sessions"],
-	summary: "Revoke consent for verification session",
-	description: "Publish a consent revocation request to JetStream for the verification session",
-	request: {
-		params: z.object({
-			sessionId: z.string().openapi({
-				param: {
-					name: "sessionId",
-					in: "path",
-				},
-				description: "Session ID",
-				example: "session-123",
-			}),
-		}),
-	},
-	responses: {
-		200: {
-			description: "Consent revocation request published successfully",
-			content: {
-				"application/json": {
-					schema: z.object({
-						success: z.boolean(),
-						message: z.string(),
-						stream: z.string().optional(),
-						sequence: z.number().optional(),
-					}),
-				},
-			},
-		},
-		400: {
-			description: "Bad request - Invalid sessionId",
-			content: {
-				"application/json": {
-					schema: ErrorSchema,
-				},
-			},
-		},
-		500: {
-			description: "Internal server error",
-			content: {
-				"application/json": {
-					schema: ErrorSchema,
-				},
-			},
-		},
-	},
-});
+// export const consnetRevocationRoute = createRoute({
+// 	method: "post",
+// 	path: "/api/verification-session/{sessionId}/revoke-consent",
+// 	tags: ["Verification Sessions"],
+// 	summary: "Revoke consent for verification session",
+// 	description: "Publish a consent revocation request to JetStream for the verification session",
+// 	request: {
+// 		params: z.object({
+// 			sessionId: z.string().openapi({
+// 				param: {
+// 					name: "sessionId",
+// 					in: "path",
+// 				},
+// 				description: "Session ID",
+// 				example: "session-123",
+// 			}),
+// 		}),
+// 	},
+// 	responses: {
+// 		200: {
+// 			description: "Consent revocation request published successfully",
+// 			content: {
+// 				"application/json": {
+// 					schema: z.object({
+// 						success: z.boolean(),
+// 						message: z.string(),
+// 						stream: z.string().optional(),
+// 						sequence: z.number().optional(),
+// 					}),
+// 				},
+// 			},
+// 		},
+// 		400: {
+// 			description: "Bad request - Invalid sessionId",
+// 			content: {
+// 				"application/json": {
+// 					schema: ErrorSchema,
+// 				},
+// 			},
+// 		},
+// 		500: {
+// 			description: "Internal server error",
+// 			content: {
+// 				"application/json": {
+// 					schema: ErrorSchema,
+// 				},
+// 			},
+// 		},
+// 	},
+// });
