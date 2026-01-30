@@ -149,7 +149,7 @@ verificationSessionRoutes.openapi(webhookRoute, async (context) => {
 
 					appLogger.info("[WEBHOOK] Published presentation response to JetStream", {
 						threadId,
-						subject: streamName,
+						subject: subjectName,
 						stream: jsAck.stream,
 						sequence: jsAck.seq,
 					}, requestId);

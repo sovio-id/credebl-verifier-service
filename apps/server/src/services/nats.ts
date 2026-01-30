@@ -19,7 +19,7 @@ const sd = new TextDecoder();
 let nc: NatsConnection;
 let jsc: JetStreamClient | null = null;
 type NatsServerConfig = {
-  servers: string;
+  servers: string | string[];
   user: string;
   pass: string;
 };
@@ -38,12 +38,12 @@ if (
     "NATS configuration is incomplete. Please check environment variables.",
   );
 }
-
+`${process.env.NATS_URL}`.split(',')
 const serverMap = new Map<string, NatsServerConfig>([
   [
     "leaf",
     {
-      servers: process.env.NATS_SERVERS,
+      servers: `${process.env.NATS_SERVERS}`.split(','),
       user: process.env.NATS_USER,
       pass: process.env.NATS_PASS,
     },
