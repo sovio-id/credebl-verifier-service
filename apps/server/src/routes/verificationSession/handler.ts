@@ -172,14 +172,7 @@ verificationSessionRoutes.openapi(webhookRoute, async (context) => {
 					requestId,
 				);
 				try {
-					console.log(
-						`Presentation response: ${JSON.stringify(presentationResponse, null, 2)}`,
-					);
-					//const validMatches = presentationResponse.data.dcqlSubmission.valid_matches;
 					const validMatches = extractAttributes(presentationResponse);
-					console.log(
-						`Extracted valid matches: ${JSON.stringify(validMatches, null, 2)}`,
-					);
 					const payloadToPublish = {
 						...validMatches,
 						metadata: {
