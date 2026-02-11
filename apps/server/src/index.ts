@@ -36,7 +36,9 @@ async function initSubscribers() {
 }
 
 // await initSubscribers();
+if((process.env.ACTIVATE_COMSUMER??"true")  === "true") {
  initializeConsumer();
+}
 
 app.use(customLogger());
 app.use(

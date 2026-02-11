@@ -38,7 +38,7 @@ if (
     "NATS configuration is incomplete. Please check environment variables.",
   );
 }
-`${process.env.NATS_URL}`.split(',')
+
 const serverMap = new Map<string, NatsServerConfig>([
   [
     "leaf",
@@ -59,7 +59,7 @@ export async function getNATSConnection(server = "leaf") {
   }
 
   console.log(
-    `Connecting to NATS - server :${JSON.stringify(hubConfig?.servers)}`,
+    `Connecting to NATS - server`,
   );
   nc = await connect(hubConfig);
   console.log(`Successfully Connected to NATS ${nc.getServer()}`);
@@ -247,17 +247,18 @@ export async function initializeConsumer() {
           );
           const data = JSON.parse(new TextDecoder().decode(m.data));
           const sessionId = data.metadata.threadId;
-          const boardingString = data.boardingPass?.output?.claims?.boardingPass?.barcode_string;
-          console.log(`Presentation data: ${data}`);
+         // console.log(`Presentation data: ${JSON.stringify(data, null, 2)}`);
+          const boardingString = data.boardingPass?.boardingPass?.barcode_string;
+          const faceB64 = extractFaceImage(data)??"";
           console.log(`boarding_string data: ${boardingString}`);
           console.log(`SessionId: ${sessionId}`);
           try {
             const session = await biometricRepository.create({
               boardingString: boardingString,
-              faceB64: "test", //new TextDecoder().decode(m.data),
+              faceB64: faceB64,
               rawData: data,
             });
-            console.log("Inserted biometric data:", session);
+            console.log("Inserted biometric data:", sessionId);
             
 
             const notifyStream = process.env.STREAM_NOTIFY ?? "notify";
@@ -304,4 +305,44 @@ export async function initializeConsumer() {
     });
     throw error;
   }
+}
+
+
+function extractFaceImage(payload: any): string | null {
+  const possibleKeys = ['faceB64', 'portrait', 'photo', 'faceImage'];
+
+  function deepSearch(obj: any): string | null {
+    if (!obj || typeof obj !== 'object') return null;
+
+    for (const key of Object.keys(obj)) {
+      const value = obj[key];
+
+      // 1️⃣ Match known keys
+      if (
+        possibleKeys.includes(key) &&
+        typeof value === 'string' &&
+        value.startsWith('data:image')
+      ) {
+        return value;
+      }
+
+      // 2️⃣ Fallback: detect any base64 image string
+      if (
+        typeof value === 'string' &&
+        value.startsWith('data:image')
+      ) {
+        return value;
+      }
+
+      // 3️⃣ Recursive search
+      if (typeof value === 'object') {
+        const found = deepSearch(value);
+        if (found) return found;
+      }
+    }
+
+    return null;
+  }
+
+  return deepSearch(payload);
 }
