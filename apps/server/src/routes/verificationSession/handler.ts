@@ -73,18 +73,37 @@ verificationSessionRoutes.openapi(
 				verifierId,
 				{ ...createPresentationConfig },
 			);
-
+			const threadId =
+				presentationData?.verificationSession?.authorizationRequestId;
+			console.log("######## Presentation Data:", presentationData);
 			appLogger.info(
 				"[CREATE] Verification session stored",
-				{ threadId: presentationData.threadId },
+				{ threadId },
 				requestId,
 			);
 
+			let consentDetails = {};
+			if (process.env.CONSENT_REVOCATION_URI) {
+				appLogger.info(
+					"[CONFIG] Consent revocation configured",
+					{ consentRevocationUri: process.env.CONSENT_REVOCATION_URI },
+					threadId,
+				);
+
+				consentDetails = {
+					revocation: {
+						method: process.env.CONSENT_API_REQUEST_METHOD || "DELETE",
+						url: `${process.env.CONSENT_REVOCATION_URI}${threadId}`,
+					},
+				};
+			}
+
 			return context.json(
 				{
-					id: presentationData.threadId,
-					intent: intent as any,
+					sessionId: threadId,
+					intent: intent,
 					proof: presentationData,
+					consent: consentDetails,
 				},
 				201,
 			);
