@@ -65,3 +65,13 @@ export const NotificationEventType = z.enum([
 	"DATA_PURGED",
 	"CONSENT_REVOKED",
 ]);
+
+export const PresentationDetailsSchema = z.record(z.string(), z.any()).openapi({
+	description: "Presentation details from CREDEBL",
+});
+
+export const GetSessionStateResponseSchema = z.object({
+	sessionId: z.string(),
+	state: z.string(),
+	presentationDetails: PresentationDetailsSchema.optional(),
+});

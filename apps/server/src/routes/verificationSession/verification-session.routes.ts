@@ -2,6 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import {
 	CreateVerificationSessionResponseSchema,
 	ErrorSchema,
+	GetSessionStateResponseSchema,
 	NotificationEventType,
 	RequestSignerMethodEnum,
 	ResponseModeEnum,
@@ -24,7 +25,8 @@ export const createVerificationSessionRoute = createRoute({
 					name: "requestType",
 					in: "path",
 				},
-				description: "The requestType parameter determines the type of verification.",
+				description:
+					"The requestType parameter determines the type of verification.",
 				example: "check-ins",
 			}),
 		}),
@@ -133,72 +135,14 @@ export const webhookRoute = createRoute({
 	},
 });
 
-export const notifyRoute = createRoute({
-	method: "post",
-	path: "/api/verification-session/{sessionId}/notify",
-	tags: ["Verification Sessions"],
-	summary: "Send notification for verification session",
-	description:
-		"Publish a notification to JetStream for the verification session",
-	security: [{ ApiKeyAuth: [] }],
-	request: {
-		params: z.object({
-			sessionId: z.string().openapi({
-				param: {
-					name: "sessionId",
-					in: "path",
-				},
-				description: "Session ID",
-				example: "session-123",
-			}),
-		}),
-		query: z.object({
-			eventType: NotificationEventType.openapi({
-				description:
-					"Type of notification event (DATA_DELIVERED, DATA_PURGED, CONSENT_REVOKED)",
-				example: "DATA_DELIVERED",
-			}),
-		}),
-	},
-	responses: {
-		200: {
-			description: "Notification published successfully",
-			content: {
-				"application/json": {
-					schema: z.object({
-						success: z.boolean(),
-						message: z.string(),
-						stream: z.string().optional(),
-						sequence: z.number().optional(),
-					}),
-				},
-			},
-		},
-		400: {
-			description: "Bad request - Invalid sessionId or eventType",
-			content: {
-				"application/json": {
-					schema: ErrorSchema,
-				},
-			},
-		},
-		500: {
-			description: "Internal server error",
-			content: {
-				"application/json": {
-					schema: ErrorSchema,
-				},
-			},
-		},
-	},
-});
-
-// export const consnetRevocationRoute = createRoute({
+// export const notifyRoute = createRoute({
 // 	method: "post",
-// 	path: "/api/verification-session/{sessionId}/revoke-consent",
+// 	path: "/api/verification-session/{sessionId}/notify",
 // 	tags: ["Verification Sessions"],
-// 	summary: "Revoke consent for verification session",
-// 	description: "Publish a consent revocation request to JetStream for the verification session",
+// 	summary: "Send notification for verification session",
+// 	description:
+// 		"Publish a notification to JetStream for the verification session",
+// 	security: [{ ApiKeyAuth: [] }],
 // 	request: {
 // 		params: z.object({
 // 			sessionId: z.string().openapi({
@@ -210,10 +154,17 @@ export const notifyRoute = createRoute({
 // 				example: "session-123",
 // 			}),
 // 		}),
+// 		query: z.object({
+// 			eventType: NotificationEventType.openapi({
+// 				description:
+// 					"Type of notification event (DATA_DELIVERED, DATA_PURGED, CONSENT_REVOKED)",
+// 				example: "DATA_DELIVERED",
+// 			}),
+// 		}),
 // 	},
 // 	responses: {
 // 		200: {
-// 			description: "Consent revocation request published successfully",
+// 			description: "Notification published successfully",
 // 			content: {
 // 				"application/json": {
 // 					schema: z.object({
@@ -226,7 +177,7 @@ export const notifyRoute = createRoute({
 // 			},
 // 		},
 // 		400: {
-// 			description: "Bad request - Invalid sessionId",
+// 			description: "Bad request - Invalid sessionId or eventType",
 // 			content: {
 // 				"application/json": {
 // 					schema: ErrorSchema,
@@ -243,3 +194,50 @@ export const notifyRoute = createRoute({
 // 		},
 // 	},
 // });
+
+export const getSessionStateRoute = createRoute({
+	method: "get",
+	path: "/verifier/presentation/{sessionId}",
+	tags: ["Verification Sessions"],
+	summary: "Get verification session state",
+	description: "Retrieve the state of a verification session by sessionId",
+	security: [{ ApiKeyAuth: [] }],
+	request: {
+		params: z.object({
+			sessionId: z.string().openapi({
+				param: {
+					name: "sessionId",
+					in: "path",
+				},
+				description: "Session ID", //(threadId)
+				example: "session-123",
+			}),
+		}),
+	},
+	responses: {
+		200: {
+			description: "Session state retrieved successfully",
+			content: {
+				"application/json": {
+					schema: GetSessionStateResponseSchema,
+				},
+			},
+		},
+		404: {
+			description: "Session not found",
+			content: {
+				"application/json": {
+					schema: ErrorSchema,
+				},
+			},
+		},
+		500: {
+			description: "Internal server error",
+			content: {
+				"application/json": {
+					schema: ErrorSchema,
+				},
+			},
+		},
+	},
+});

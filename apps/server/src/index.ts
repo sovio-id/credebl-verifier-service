@@ -9,12 +9,13 @@ import { natsSubscriberService } from "./services/nats-subscriber.service";
 
 const app = new OpenAPIHono();
 
+// Create one using the create-api-key script.
 app.openAPIRegistry.registerComponent("securitySchemes", "ApiKeyAuth", {
 	type: "apiKey",
 	in: "header",
 	name: "X-API-Key",
 	description:
-		"API key for authentication. Create one using the create-api-key script.",
+		"API key for authentication.",
 });
 
 // async() => {

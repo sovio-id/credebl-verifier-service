@@ -8,6 +8,7 @@ import { apiKeyAuthMiddleware } from "../../middleware/api-key-auth.middleware";
 import { decodeJwtPayload } from "../../services/jwt.util";
 import {
 	createVerificationSessionRoute,
+	getSessionStateRoute,
 	notifyRoute,
 	webhookRoute,
 } from "./verification-session.routes";
@@ -21,10 +22,7 @@ export const verificationSessionRoutes = new OpenAPIHono<{
 }>();
 
 verificationSessionRoutes.use("*", customLogger());
-verificationSessionRoutes.use(
-	"/verifier/presentation/*",
-	apiKeyAuthMiddleware,
-);
+verificationSessionRoutes.use("/verifier/presentation/*", apiKeyAuthMiddleware);
 
 verificationSessionRoutes.openapi(
 	createVerificationSessionRoute,
@@ -180,9 +178,11 @@ verificationSessionRoutes.openapi(webhookRoute, async (context) => {
 				400,
 			);
 		}
+
 		const session = await verificationSessionRepository.upsertByThreadId(
 			threadId,
 			{
+				id: presentationId,
 				threadId,
 				state: state,
 			},
@@ -335,74 +335,156 @@ const extractAttributes = (verificationResponse: any) => {
 	return extractedData;
 };
 
-verificationSessionRoutes.openapi(notifyRoute, async (context) => {
+// verificationSessionRoutes.openapi(notifyRoute, async (context) => {
+// 	try {
+// 		const requestId = context.get("requestId") as string;
+// 		const { sessionId } = context.req.valid("param");
+// 		const { eventType } = context.req.valid("query");
+
+// 		appLogger.info(
+// 			"[NOTIFY] Publishing notification",
+// 			{ sessionId, eventType },
+// 			requestId,
+// 		);
+
+// 		const notifyStream = process.env.STREAM_NOTIFY ?? "notify";
+// 		const airportCode = process.env.AIRPORT_CODE ?? "";
+
+// 		let subjectName: string;
+
+// 		// Build subject name based on eventType
+// 		switch (eventType) {
+// 			case "DATA_DELIVERED":
+// 				subjectName = `${notifyStream}.${process.env.SUBJECT_PRESENTATION}.${process.env.SUBJECT_ACK}.${airportCode}.${sessionId}`;
+// 				break;
+// 			case "DATA_PURGED":
+// 				subjectName = `${notifyStream}.${process.env.SUBJECT_PRESENTATION}.${process.env.SUBJECT_PURGED ?? "purged"}.${airportCode}.${sessionId}`;
+// 				break;
+// 			case "CONSENT_REVOKED":
+// 				subjectName = `${notifyStream}.${process.env.SUBJECT_CONSENT}.${process.env.SUBJECT_REVOKED ?? "revoked"}.${airportCode}.${sessionId}`;
+// 				break;
+// 			default:
+// 				throw new Error(`Unknown eventType: ${eventType}`);
+// 		}
+
+// 		appLogger.info(
+// 			"[NOTIFY] Publishing to subject",
+// 			{ subjectName, eventType },
+// 			requestId,
+// 		);
+
+// 		const ack = await publishToJetStream(subjectName, {
+// 			sessionId,
+// 			timestamp: new Date().toISOString(),
+// 			type: eventType,
+// 		});
+
+// 		appLogger.info(
+// 			"[NOTIFY] Notification published successfully",
+// 			{
+// 				sessionId,
+// 				eventType,
+// 				stream: ack.stream,
+// 				sequence: ack.seq,
+// 			},
+// 			requestId,
+// 		);
+
+// 		return context.json(
+// 			{
+// 				success: true,
+// 				message: `${eventType} notification published successfully`,
+// 				stream: ack.stream,
+// 				sequence: ack.seq,
+// 			},
+// 			200,
+// 		);
+// 	} catch (error) {
+// 		const requestId = context.get("requestId") as string;
+// 		appLogger.error(
+// 			"[NOTIFY] Failed to publish notification",
+// 			{
+// 				error: error instanceof Error ? error.message : "Unknown error",
+// 				stack: error instanceof Error ? error.stack : undefined,
+// 			},
+// 			requestId,
+// 		);
+
+// 		return context.json(
+// 			{
+// 				error: "Failed to publish notification",
+// 				message: error instanceof Error ? error.message : "Unknown error",
+// 			},
+// 			500,
+// 		);
+// 	}
+// });
+
+verificationSessionRoutes.openapi(getSessionStateRoute, async (context) => {
 	try {
 		const requestId = context.get("requestId") as string;
 		const { sessionId } = context.req.valid("param");
-		const { eventType } = context.req.valid("query");
 
 		appLogger.info(
-			"[NOTIFY] Publishing notification",
-			{ sessionId, eventType },
+			"[GET_SESSION_STATE] Getting session state",
+			{ sessionId },
 			requestId,
 		);
 
-		const notifyStream = process.env.STREAM_NOTIFY ?? "notify";
-		const airportCode = process.env.AIRPORT_CODE ?? "";
+		const session =
+			await verificationSessionRepository.getByThreadId(sessionId);
 
-		let subjectName: string;
-
-		// Build subject name based on eventType
-		switch (eventType) {
-			case "DATA_DELIVERED":
-				subjectName = `${notifyStream}.${process.env.SUBJECT_PRESENTATION}.${process.env.SUBJECT_ACK}.${airportCode}.${sessionId}`;
-				break;
-			case "DATA_PURGED":
-				subjectName = `${notifyStream}.${process.env.SUBJECT_PRESENTATION}.${process.env.SUBJECT_PURGED ?? "purged"}.${airportCode}.${sessionId}`;
-				break;
-			case "CONSENT_REVOKED":
-				subjectName = `${notifyStream}.${process.env.SUBJECT_CONSENT}.${process.env.SUBJECT_REVOKED ?? "revoked"}.${airportCode}.${sessionId}`;
-				break;
-			default:
-				throw new Error(`Unknown eventType: ${eventType}`);
+		if (!session) {
+			appLogger.error(
+				"[GET_SESSION_STATE] Session not found",
+				{ sessionId },
+				requestId,
+			);
+			return context.json(
+				{
+					error: "Session not found",
+					message: `No session found with sessionId: ${sessionId}`,
+				},
+				404,
+			);
 		}
 
-		appLogger.info(
-			"[NOTIFY] Publishing to subject",
-			{ subjectName, eventType },
-			requestId,
-		);
+		let presentationDetails: Record<string, unknown> | undefined;
 
-		const ack = await publishToJetStream(subjectName, {
-			sessionId,
-			timestamp: new Date().toISOString(),
-			type: eventType,
-		});
+		if (session.state === "ResponseVerified") {
+			appLogger.info(
+				"[GET_SESSION_STATE] State is ResponseVerified, fetching presentation details",
+				{ sessionId },
+				requestId,
+			);
 
-		appLogger.info(
-			"[NOTIFY] Notification published successfully",
-			{
-				sessionId,
-				eventType,
-				stream: ack.stream,
-				sequence: ack.seq,
-			},
-			requestId,
-		);
+			const token = await credeblAuthService.getBearerToken();
+			const presentationResponse = await credeblClient.getPresentationResponse(
+				token,
+				session.id,
+			);
+
+			presentationDetails = extractAttributes(presentationResponse);
+
+			appLogger.info(
+				"[GET_SESSION_STATE] Presentation details fetched",
+				{ sessionId },
+				requestId,
+			);
+		}
 
 		return context.json(
 			{
-				success: true,
-				message: `${eventType} notification published successfully`,
-				stream: ack.stream,
-				sequence: ack.seq,
+				sessionId: session.threadId,
+				state: session.state,
+				// presentationDetails,
 			},
 			200,
 		);
 	} catch (error) {
 		const requestId = context.get("requestId") as string;
 		appLogger.error(
-			"[NOTIFY] Failed to publish notification",
+			"[GET_SESSION_STATE] Failed to get session state",
 			{
 				error: error instanceof Error ? error.message : "Unknown error",
 				stack: error instanceof Error ? error.stack : undefined,
@@ -412,7 +494,7 @@ verificationSessionRoutes.openapi(notifyRoute, async (context) => {
 
 		return context.json(
 			{
-				error: "Failed to publish notification",
+				error: "Failed to get session state",
 				message: error instanceof Error ? error.message : "Unknown error",
 			},
 			500,
