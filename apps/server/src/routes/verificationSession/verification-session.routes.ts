@@ -1,18 +1,46 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { ErrorSchema, VerificationSessionResponseSchema, WebhookPayloadSchema, WebhookResponseSchema, ResponseModeEnum, RequestSignerMethodEnum, NotificationEventType } from "./schema";
+import {
+	CreateVerificationSessionResponseSchema,
+	ErrorSchema,
+	NotificationEventType,
+	RequestSignerMethodEnum,
+	ResponseModeEnum,
+	WebhookPayloadSchema,
+	WebhookResponseSchema,
+} from "./schema";
 
 export const createVerificationSessionRoute = createRoute({
 	method: "post",
-	path: "/api/verification-session",
+	path: "/verifier/presentation/{requestType}",
 	tags: ["Verification Sessions"],
 	summary: "Create a new verification session",
-	description: "Creates a new verification session with the specified intent and verification template",
+	description:
+		"Creates a new verification session with the specified intent and verification template",
+	security: [{ ApiKeyAuth: [] }],
 	request: {
-		query: z.object({
-			intent: z.string().openapi({
-				description: "Verification intent type",
-				example: "WEB_CHECKING",
+		params: z.object({
+			requestType: z.string().openapi({
+				param: {
+					name: "requestType",
+					in: "path",
+				},
+				description: "The requestType parameter determines the type of verification.",
+				example: "check-ins",
 			}),
+		}),
+		body: {
+			content: {
+				"application/json": {
+					schema: z.object({
+						consentDatetimeUtc: z.string().datetime().openapi({
+							description: "Consent datetime in ISO 8601 format",
+							example: "2025-08-03T15:30:00Z",
+						}),
+					}),
+				},
+			},
+		},
+		query: z.object({
 			responseMode: ResponseModeEnum.optional().openapi({
 				description: "Response mode for the verification session",
 				example: "direct_post.jwt",
@@ -21,21 +49,20 @@ export const createVerificationSessionRoute = createRoute({
 				description: "Request signer method (DID, X509_P256, X509_ED25519)",
 				example: "DID",
 			}),
-
 		}),
-
 	},
 	responses: {
 		201: {
 			description: "Verification session created successfully",
 			content: {
 				"application/json": {
-					schema: VerificationSessionResponseSchema,
+					schema: CreateVerificationSessionResponseSchema,
 				},
 			},
 		},
 		400: {
-			description: "Bad request - Invalid appIdentifierId or request parameters",
+			description:
+				"Bad request - Invalid appIdentifierId or request parameters",
 			content: {
 				"application/json": {
 					schema: ErrorSchema,
@@ -66,7 +93,8 @@ export const webhookRoute = createRoute({
 	path: "/webhook",
 	tags: ["Webhooks"],
 	summary: "Receive webhook from presentation session",
-	description: "Endpoint to receive webhook notifications from CREDEBL presentation sessions",
+	description:
+		"Endpoint to receive webhook notifications from CREDEBL presentation sessions",
 	// hide: true,
 	request: {
 		body: {
@@ -110,7 +138,9 @@ export const notifyRoute = createRoute({
 	path: "/api/verification-session/{sessionId}/notify",
 	tags: ["Verification Sessions"],
 	summary: "Send notification for verification session",
-	description: "Publish a notification to JetStream for the verification session",
+	description:
+		"Publish a notification to JetStream for the verification session",
+	security: [{ ApiKeyAuth: [] }],
 	request: {
 		params: z.object({
 			sessionId: z.string().openapi({
@@ -119,13 +149,14 @@ export const notifyRoute = createRoute({
 					in: "path",
 				},
 				description: "Session ID",
-				example: "session-123"
+				example: "session-123",
 			}),
 		}),
 		query: z.object({
 			eventType: NotificationEventType.openapi({
-				description: "Type of notification event (DATA_DELIVERED, DATA_PURGED, CONSENT_REVOKED)",
-				example: "DATA_DELIVERED"
+				description:
+					"Type of notification event (DATA_DELIVERED, DATA_PURGED, CONSENT_REVOKED)",
+				example: "DATA_DELIVERED",
 			}),
 		}),
 	},

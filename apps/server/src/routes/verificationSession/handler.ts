@@ -1,14 +1,16 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
-import {
-	createVerificationSessionRoute,
-	webhookRoute,
-	notifyRoute,
-} from "./verification-session.routes";
-import { customLogger, appLogger } from "@verifier-server/logger";
+import { appLogger, customLogger } from "@verifier-server/logger";
+import { publishToJetStream } from "@/services/nats";
 import { credeblClient } from "../../client/credebl";
 import { credeblAuthService } from "../../client-auth/credebl-auth";
 import { verificationSessionRepository } from "../../db/repositories/verification-session.repository";
-import { publishToJetStream } from "@/services/nats";
+import { apiKeyAuthMiddleware } from "../../middleware/api-key-auth.middleware";
+import { decodeJwtPayload } from "../../services/jwt.util";
+import {
+	createVerificationSessionRoute,
+	notifyRoute,
+	webhookRoute,
+} from "./verification-session.routes";
 
 type ContextVariables = {
 	requestId: string;
@@ -19,17 +21,28 @@ export const verificationSessionRoutes = new OpenAPIHono<{
 }>();
 
 verificationSessionRoutes.use("*", customLogger());
+verificationSessionRoutes.use(
+	"/verifier/presentation/*",
+	apiKeyAuthMiddleware,
+);
+
 verificationSessionRoutes.openapi(
 	createVerificationSessionRoute,
 	async (context) => {
 		try {
 			const requestId = context.get("requestId") as string;
-			const { intent, responseMode, signerMethod } = context.req.valid("query");
-			// const verificationTemplate = await context.req.json();
+			const { requestType } = context.req.valid("param");
+			const body = context.req.valid("json") as { consentDatetimeUtc: string };
+			const { responseMode, signerMethod } = context.req.valid("query");
 
 			appLogger.info(
 				"[CREATE] Starting verification session",
-				{ intent, responseMode, signerMethod },
+				{
+					requestType,
+					responseMode,
+					signerMethod,
+					consentDatetimeUtc: body.consentDatetimeUtc,
+				},
 				requestId,
 			);
 
@@ -58,7 +71,7 @@ verificationSessionRoutes.openapi(
 
 			const createPresentationConfig: any = {
 				verifierId,
-				intent,
+				intent: requestType,
 				responseMode: responseModeValue,
 			};
 
@@ -75,10 +88,27 @@ verificationSessionRoutes.openapi(
 			);
 			const threadId =
 				presentationData?.verificationSession?.authorizationRequestId;
+			const openid4vp = decodeJwtPayload(
+				presentationData?.verificationSession?.authorizationRequestJwt || "",
+			);
 			console.log("######## Presentation Data:", presentationData);
 			appLogger.info(
 				"[CREATE] Verification session stored",
 				{ threadId },
+				requestId,
+			);
+
+			const consentDatetimeUtc = new Date(body.consentDatetimeUtc);
+
+			await verificationSessionRepository.create({
+				threadId,
+				state: "Created",
+				consentDatetimeUtc,
+			});
+
+			appLogger.info(
+				"[CREATE] Verification session created in database",
+				{ threadId, consentDatetimeUtc },
 				requestId,
 			);
 
@@ -101,8 +131,8 @@ verificationSessionRoutes.openapi(
 			return context.json(
 				{
 					sessionId: threadId,
-					intent: intent,
-					proof: presentationData,
+					requestType: requestType,
+					openid4vp: openid4vp,
 					consent: consentDetails,
 				},
 				201,
@@ -275,21 +305,29 @@ const extractAttributes = (verificationResponse: any) => {
 	const credentialMatches =
 		verificationResponse.data.dcqlSubmission.credential_matches;
 
-	const extractedData: any = {};
+	const extractedData: Record<string, unknown> = {};
 
 	// Iterate through each credential type
 	for (const [credentialId, match] of Object.entries(credentialMatches)) {
-		if (match.success && match.valid_credentials.length > 0) {
-			// Get the first valid credential (or handle multiple if needed)
-			const credential = match.valid_credentials[0];
-
-			if (credential.claims.success) {
-				// Extract all valid claim sets
-				credential.claims.valid_claim_sets.forEach((claimSet: any) => {
-					if (claimSet.success) {
-						extractedData[credentialId] = claimSet.output;
-					}
-				});
+		const m = match as Record<string, unknown>;
+		if (
+			m.success &&
+			Array.isArray(m.valid_credentials) &&
+			m.valid_credentials.length > 0
+		) {
+			const credential = m.valid_credentials[0] as
+				| Record<string, unknown>
+				| undefined;
+			if (credential?.claims) {
+				const claims = credential.claims as Record<string, unknown>;
+				if (claims.success && Array.isArray(claims.valid_claim_sets)) {
+					claims.valid_claim_sets.forEach((claimSet: unknown) => {
+						const cs = claimSet as Record<string, unknown>;
+						if (cs.success) {
+							extractedData[credentialId] = cs.output;
+						}
+					});
+				}
 			}
 		}
 	}

@@ -1,15 +1,21 @@
 import "dotenv/config";
-import { OpenAPIHono } from "@hono/zod-openapi";
-import { cors } from "hono/cors";
 import { swaggerUI } from "@hono/swagger-ui";
-import { createRoute, z } from "@hono/zod-openapi";
-import { customLogger } from "../../../libs/logger/logger";
+import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
+import { cors } from "hono/cors";
+import { appLogger, customLogger } from "../../../libs/logger/logger";
 import { verificationSessionRoutes } from "./routes/verificationSession/handler";
-import { natsSubscriberService } from "./services/nats-subscriber.service";
-import { appLogger } from "../../../libs/logger/logger";
 import { initializeConsumer } from "./services/nats";
+import { natsSubscriberService } from "./services/nats-subscriber.service";
 
 const app = new OpenAPIHono();
+
+app.openAPIRegistry.registerComponent("securitySchemes", "ApiKeyAuth", {
+	type: "apiKey",
+	in: "header",
+	name: "X-API-Key",
+	description:
+		"API key for authentication. Create one using the create-api-key script.",
+});
 
 // async() => {
 // 	try{
@@ -23,21 +29,21 @@ const app = new OpenAPIHono();
 // }
 
 async function initSubscribers() {
-  try {
-    appLogger.info("Initializing NATS Subscribers...");
-    await natsSubscriberService.initialize();
-    appLogger.info("NATS Subscribers initialized");
-  } catch (error) {
-    appLogger.error("[STARTUP] Failed to initialize NATS", {
-      error: error instanceof Error ? error.message : "Unknown error",
-    });
-    throw error; // optional: crash app if NATS is mandatory
-  }
+	try {
+		appLogger.info("Initializing NATS Subscribers...");
+		await natsSubscriberService.initialize();
+		appLogger.info("NATS Subscribers initialized");
+	} catch (error) {
+		appLogger.error("[STARTUP] Failed to initialize NATS", {
+			error: error instanceof Error ? error.message : "Unknown error",
+		});
+		throw error; // optional: crash app if NATS is mandatory
+	}
 }
 
 // await initSubscribers();
-if((process.env.ACTIVATE_COMSUMER??"true")  === "true") {
- initializeConsumer();
+if ((process.env.ACTIVATE_COMSUMER ?? "true") === "true") {
+	initializeConsumer();
 }
 
 app.use(customLogger());
