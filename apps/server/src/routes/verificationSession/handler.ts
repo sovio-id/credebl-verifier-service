@@ -130,7 +130,10 @@ verificationSessionRoutes.openapi(
 				{
 					sessionId: threadId,
 					requestType: requestType,
-					openid4vp: openid4vp,
+					data:{
+						openid4vp: openid4vp,
+					},
+					"openid4vpUrl": presentationData?.authorizationRequest,
 					consent: consentDetails,
 				},
 				201,
