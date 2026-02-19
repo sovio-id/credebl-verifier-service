@@ -228,7 +228,7 @@ verificationSessionRoutes.openapi(webhookRoute, async (context) => {
 					const payloadToPublish = {
 						...validMatches,
 						metadata: {
-							threadId,
+							sessionId:threadId,
 						},
 					};
 
