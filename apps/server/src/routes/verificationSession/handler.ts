@@ -1,6 +1,6 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { appLogger, customLogger } from "@verifier-server/logger";
-import { publishToJetStream } from "@/services/nats";
+import { ensureStreamExists, getNATSConnection, publishToJetStream } from "@/services/nats";
 import { credeblClient } from "../../client/credebl";
 import { credeblAuthService } from "../../client-auth/credebl-auth";
 import { verificationSessionRepository } from "../../db/repositories/verification-session.repository";
@@ -12,6 +12,7 @@ import {
 	notifyRoute,
 	webhookRoute,
 } from "./verification-session.routes";
+import { jetstreamManager } from "@nats-io/jetstream";
 
 type ContextVariables = {
 	requestId: string;
@@ -130,10 +131,10 @@ verificationSessionRoutes.openapi(
 				{
 					sessionId: threadId,
 					requestType: requestType,
-					data:{
+					data: {
 						openid4vp: openid4vp,
 					},
-					"openid4vpUrl": presentationData?.authorizationRequest,
+					openid4vpUrl: presentationData?.authorizationRequest,
 					consent: consentDetails,
 				},
 				201,
@@ -228,14 +229,16 @@ verificationSessionRoutes.openapi(webhookRoute, async (context) => {
 					const payloadToPublish = {
 						...validMatches,
 						metadata: {
-							sessionId:threadId,
+							sessionId: threadId,
 						},
 					};
 
 					const streamName = process.env.STREAM_NAME ?? ""; //"photoId";//"test.subject";
 					const subjectName = `${streamName}.${process.env.SUBJECT_SUBMIT ?? "submit.presentation"}`; //"photoId";//"test.subject";
 
-					//await ensureStreamExists(streamName);
+					const nc = await getNATSConnection();
+					const jsm = await jetstreamManager(nc);
+					await ensureStreamExists(jsm, streamName);
 					// Publish to JetStream for guaranteed delivery
 					const jsAck = await publishToJetStream(subjectName, payloadToPublish);
 
