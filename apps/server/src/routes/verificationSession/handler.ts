@@ -1,14 +1,18 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
-import {
-	createVerificationSessionRoute,
-	webhookRoute,
-	notifyRoute,
-} from "./verification-session.routes";
-import { customLogger, appLogger } from "@verifier-server/logger";
+import { appLogger, customLogger } from "@verifier-server/logger";
+import { ensureStreamExists, getNATSConnection, publishToJetStream } from "@/services/nats";
 import { credeblClient } from "../../client/credebl";
 import { credeblAuthService } from "../../client-auth/credebl-auth";
 import { verificationSessionRepository } from "../../db/repositories/verification-session.repository";
-import { publishToJetStream } from "@/services/nats";
+import { apiKeyAuthMiddleware } from "../../middleware/api-key-auth.middleware";
+import { decodeJwtPayload } from "../../services/jwt.util";
+import {
+	createVerificationSessionRoute,
+	getSessionStateRoute,
+	notifyRoute,
+	webhookRoute,
+} from "./verification-session.routes";
+import { jetstreamManager } from "@nats-io/jetstream";
 
 type ContextVariables = {
 	requestId: string;
@@ -19,17 +23,25 @@ export const verificationSessionRoutes = new OpenAPIHono<{
 }>();
 
 verificationSessionRoutes.use("*", customLogger());
+verificationSessionRoutes.use("/verifier/presentation/*", apiKeyAuthMiddleware);
+
 verificationSessionRoutes.openapi(
 	createVerificationSessionRoute,
 	async (context) => {
 		try {
 			const requestId = context.get("requestId") as string;
-			const { intent, responseMode, signerMethod } = context.req.valid("query");
-			// const verificationTemplate = await context.req.json();
+			const { requestType } = context.req.valid("param");
+			const body = context.req.valid("json") as { consentDatetimeUtc: string };
+			const { responseMode, signerMethod } = context.req.valid("query");
 
 			appLogger.info(
 				"[CREATE] Starting verification session",
-				{ intent, responseMode, signerMethod },
+				{
+					requestType,
+					responseMode,
+					signerMethod,
+					consentDatetimeUtc: body.consentDatetimeUtc,
+				},
 				requestId,
 			);
 
@@ -58,7 +70,7 @@ verificationSessionRoutes.openapi(
 
 			const createPresentationConfig: any = {
 				verifierId,
-				intent,
+				intent: requestType,
 				responseMode: responseModeValue,
 			};
 
@@ -75,10 +87,27 @@ verificationSessionRoutes.openapi(
 			);
 			const threadId =
 				presentationData?.verificationSession?.authorizationRequestId;
+			const openid4vp = decodeJwtPayload(
+				presentationData?.verificationSession?.authorizationRequestJwt || "",
+			);
 			console.log("######## Presentation Data:", presentationData);
 			appLogger.info(
 				"[CREATE] Verification session stored",
 				{ threadId },
+				requestId,
+			);
+
+			const consentDatetimeUtc = new Date(body.consentDatetimeUtc);
+
+			await verificationSessionRepository.create({
+				threadId,
+				state: "Created",
+				consentDatetimeUtc,
+			});
+
+			appLogger.info(
+				"[CREATE] Verification session created in database",
+				{ threadId, consentDatetimeUtc },
 				requestId,
 			);
 
@@ -101,8 +130,11 @@ verificationSessionRoutes.openapi(
 			return context.json(
 				{
 					sessionId: threadId,
-					intent: intent,
-					proof: presentationData,
+					requestType: requestType,
+					data: {
+						openid4vp: openid4vp,
+					},
+					openid4vpUrl: presentationData?.authorizationRequest,
 					consent: consentDetails,
 				},
 				201,
@@ -150,9 +182,11 @@ verificationSessionRoutes.openapi(webhookRoute, async (context) => {
 				400,
 			);
 		}
+
 		const session = await verificationSessionRepository.upsertByThreadId(
 			threadId,
 			{
+				id: presentationId,
 				threadId,
 				state: state,
 			},
@@ -195,14 +229,16 @@ verificationSessionRoutes.openapi(webhookRoute, async (context) => {
 					const payloadToPublish = {
 						...validMatches,
 						metadata: {
-							threadId,
+							sessionId: threadId,
 						},
 					};
 
 					const streamName = process.env.STREAM_NAME ?? ""; //"photoId";//"test.subject";
 					const subjectName = `${streamName}.${process.env.SUBJECT_SUBMIT ?? "submit.presentation"}`; //"photoId";//"test.subject";
 
-					//await ensureStreamExists(streamName);
+					const nc = await getNATSConnection();
+					const jsm = await jetstreamManager(nc);
+					await ensureStreamExists(jsm, streamName);
 					// Publish to JetStream for guaranteed delivery
 					const jsAck = await publishToJetStream(subjectName, payloadToPublish);
 
@@ -275,21 +311,29 @@ const extractAttributes = (verificationResponse: any) => {
 	const credentialMatches =
 		verificationResponse.data.dcqlSubmission.credential_matches;
 
-	const extractedData: any = {};
+	const extractedData: Record<string, unknown> = {};
 
 	// Iterate through each credential type
 	for (const [credentialId, match] of Object.entries(credentialMatches)) {
-		if (match.success && match.valid_credentials.length > 0) {
-			// Get the first valid credential (or handle multiple if needed)
-			const credential = match.valid_credentials[0];
-
-			if (credential.claims.success) {
-				// Extract all valid claim sets
-				credential.claims.valid_claim_sets.forEach((claimSet: any) => {
-					if (claimSet.success) {
-						extractedData[credentialId] = claimSet.output;
-					}
-				});
+		const m = match as Record<string, unknown>;
+		if (
+			m.success &&
+			Array.isArray(m.valid_credentials) &&
+			m.valid_credentials.length > 0
+		) {
+			const credential = m.valid_credentials[0] as
+				| Record<string, unknown>
+				| undefined;
+			if (credential?.claims) {
+				const claims = credential.claims as Record<string, unknown>;
+				if (claims.success && Array.isArray(claims.valid_claim_sets)) {
+					claims.valid_claim_sets.forEach((claimSet: unknown) => {
+						const cs = claimSet as Record<string, unknown>;
+						if (cs.success) {
+							extractedData[credentialId] = cs.output;
+						}
+					});
+				}
 			}
 		}
 	}
@@ -297,74 +341,156 @@ const extractAttributes = (verificationResponse: any) => {
 	return extractedData;
 };
 
-verificationSessionRoutes.openapi(notifyRoute, async (context) => {
+// verificationSessionRoutes.openapi(notifyRoute, async (context) => {
+// 	try {
+// 		const requestId = context.get("requestId") as string;
+// 		const { sessionId } = context.req.valid("param");
+// 		const { eventType } = context.req.valid("query");
+
+// 		appLogger.info(
+// 			"[NOTIFY] Publishing notification",
+// 			{ sessionId, eventType },
+// 			requestId,
+// 		);
+
+// 		const notifyStream = process.env.STREAM_NOTIFY ?? "notify";
+// 		const airportCode = process.env.AIRPORT_CODE ?? "";
+
+// 		let subjectName: string;
+
+// 		// Build subject name based on eventType
+// 		switch (eventType) {
+// 			case "DATA_DELIVERED":
+// 				subjectName = `${notifyStream}.${process.env.SUBJECT_PRESENTATION}.${process.env.SUBJECT_ACK}.${airportCode}.${sessionId}`;
+// 				break;
+// 			case "DATA_PURGED":
+// 				subjectName = `${notifyStream}.${process.env.SUBJECT_PRESENTATION}.${process.env.SUBJECT_PURGED ?? "purged"}.${airportCode}.${sessionId}`;
+// 				break;
+// 			case "CONSENT_REVOKED":
+// 				subjectName = `${notifyStream}.${process.env.SUBJECT_CONSENT}.${process.env.SUBJECT_REVOKED ?? "revoked"}.${airportCode}.${sessionId}`;
+// 				break;
+// 			default:
+// 				throw new Error(`Unknown eventType: ${eventType}`);
+// 		}
+
+// 		appLogger.info(
+// 			"[NOTIFY] Publishing to subject",
+// 			{ subjectName, eventType },
+// 			requestId,
+// 		);
+
+// 		const ack = await publishToJetStream(subjectName, {
+// 			sessionId,
+// 			timestamp: new Date().toISOString(),
+// 			type: eventType,
+// 		});
+
+// 		appLogger.info(
+// 			"[NOTIFY] Notification published successfully",
+// 			{
+// 				sessionId,
+// 				eventType,
+// 				stream: ack.stream,
+// 				sequence: ack.seq,
+// 			},
+// 			requestId,
+// 		);
+
+// 		return context.json(
+// 			{
+// 				success: true,
+// 				message: `${eventType} notification published successfully`,
+// 				stream: ack.stream,
+// 				sequence: ack.seq,
+// 			},
+// 			200,
+// 		);
+// 	} catch (error) {
+// 		const requestId = context.get("requestId") as string;
+// 		appLogger.error(
+// 			"[NOTIFY] Failed to publish notification",
+// 			{
+// 				error: error instanceof Error ? error.message : "Unknown error",
+// 				stack: error instanceof Error ? error.stack : undefined,
+// 			},
+// 			requestId,
+// 		);
+
+// 		return context.json(
+// 			{
+// 				error: "Failed to publish notification",
+// 				message: error instanceof Error ? error.message : "Unknown error",
+// 			},
+// 			500,
+// 		);
+// 	}
+// });
+
+verificationSessionRoutes.openapi(getSessionStateRoute, async (context) => {
 	try {
 		const requestId = context.get("requestId") as string;
 		const { sessionId } = context.req.valid("param");
-		const { eventType } = context.req.valid("query");
 
 		appLogger.info(
-			"[NOTIFY] Publishing notification",
-			{ sessionId, eventType },
+			"[GET_SESSION_STATE] Getting session state",
+			{ sessionId },
 			requestId,
 		);
 
-		const notifyStream = process.env.STREAM_NOTIFY ?? "notify";
-		const airportCode = process.env.AIRPORT_CODE ?? "";
+		const session =
+			await verificationSessionRepository.getByThreadId(sessionId);
 
-		let subjectName: string;
-
-		// Build subject name based on eventType
-		switch (eventType) {
-			case "DATA_DELIVERED":
-				subjectName = `${notifyStream}.${process.env.SUBJECT_PRESENTATION}.${process.env.SUBJECT_ACK}.${airportCode}.${sessionId}`;
-				break;
-			case "DATA_PURGED":
-				subjectName = `${notifyStream}.${process.env.SUBJECT_PRESENTATION}.${process.env.SUBJECT_PURGED ?? "purged"}.${airportCode}.${sessionId}`;
-				break;
-			case "CONSENT_REVOKED":
-				subjectName = `${notifyStream}.${process.env.SUBJECT_CONSENT}.${process.env.SUBJECT_REVOKED ?? "revoked"}.${airportCode}.${sessionId}`;
-				break;
-			default:
-				throw new Error(`Unknown eventType: ${eventType}`);
+		if (!session) {
+			appLogger.error(
+				"[GET_SESSION_STATE] Session not found",
+				{ sessionId },
+				requestId,
+			);
+			return context.json(
+				{
+					error: "Session not found",
+					message: `No session found with sessionId: ${sessionId}`,
+				},
+				404,
+			);
 		}
 
-		appLogger.info(
-			"[NOTIFY] Publishing to subject",
-			{ subjectName, eventType },
-			requestId,
-		);
+		let presentationDetails: Record<string, unknown> | undefined;
 
-		const ack = await publishToJetStream(subjectName, {
-			sessionId,
-			timestamp: new Date().toISOString(),
-			type: eventType,
-		});
+		if (session.state === "ResponseVerified") {
+			appLogger.info(
+				"[GET_SESSION_STATE] State is ResponseVerified, fetching presentation details",
+				{ sessionId },
+				requestId,
+			);
 
-		appLogger.info(
-			"[NOTIFY] Notification published successfully",
-			{
-				sessionId,
-				eventType,
-				stream: ack.stream,
-				sequence: ack.seq,
-			},
-			requestId,
-		);
+			const token = await credeblAuthService.getBearerToken();
+			const presentationResponse = await credeblClient.getPresentationResponse(
+				token,
+				session.id,
+			);
+
+			presentationDetails = extractAttributes(presentationResponse);
+
+			appLogger.info(
+				"[GET_SESSION_STATE] Presentation details fetched",
+				{ sessionId },
+				requestId,
+			);
+		}
 
 		return context.json(
 			{
-				success: true,
-				message: `${eventType} notification published successfully`,
-				stream: ack.stream,
-				sequence: ack.seq,
+				sessionId: session.threadId,
+				state: session.state,
+				// presentationDetails,
 			},
 			200,
 		);
 	} catch (error) {
 		const requestId = context.get("requestId") as string;
 		appLogger.error(
-			"[NOTIFY] Failed to publish notification",
+			"[GET_SESSION_STATE] Failed to get session state",
 			{
 				error: error instanceof Error ? error.message : "Unknown error",
 				stack: error instanceof Error ? error.stack : undefined,
@@ -374,7 +500,7 @@ verificationSessionRoutes.openapi(notifyRoute, async (context) => {
 
 		return context.json(
 			{
-				error: "Failed to publish notification",
+				error: "Failed to get session state",
 				message: error instanceof Error ? error.message : "Unknown error",
 			},
 			500,

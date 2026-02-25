@@ -8,6 +8,20 @@
       "when": 1766397407585,
       "tag": "0000_third_blackheart",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1771233459987,
+      "tag": "0001_fast_reaper",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1771320657934,
+      "tag": "0002_silky_peter_parker",
+      "breakpoints": true
     }
   ]
 }

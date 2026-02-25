@@ -17,7 +17,6 @@ COPY packages/config/package.json packages/config/package.json
 # Install all dependencies (root + workspaces)
 # -----------------------------
 RUN bun install
-RUN bun install @libsql/client
 # -----------------------------
 # Copy full source code AFTER install
 # -----------------------------

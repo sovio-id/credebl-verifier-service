@@ -1,0 +1,1 @@
+ALTER TABLE `verification_sessions` ADD `consent_datetime_utc` integer;
