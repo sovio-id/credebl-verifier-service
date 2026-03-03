@@ -1,6 +1,11 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
+import { jetstreamManager } from "@nats-io/jetstream";
 import { appLogger, customLogger } from "@verifier-server/logger";
-import { ensureStreamExists, getNATSConnection, publishToJetStream } from "@/services/nats";
+import {
+	ensureStreamExists,
+	getNATSConnection,
+	publishToJetStream,
+} from "@/services/nats";
 import { credeblClient } from "../../client/credebl";
 import { credeblAuthService } from "../../client-auth/credebl-auth";
 import { verificationSessionRepository } from "../../db/repositories/verification-session.repository";
@@ -9,10 +14,8 @@ import { decodeJwtPayload } from "../../services/jwt.util";
 import {
 	createVerificationSessionRoute,
 	getSessionStateRoute,
-	notifyRoute,
 	webhookRoute,
 } from "./verification-session.routes";
-import { jetstreamManager } from "@nats-io/jetstream";
 
 type ContextVariables = {
 	requestId: string;
@@ -25,13 +28,20 @@ export const verificationSessionRoutes = new OpenAPIHono<{
 verificationSessionRoutes.use("*", customLogger());
 verificationSessionRoutes.use("/verifier/presentation/*", apiKeyAuthMiddleware);
 
+const CHECKIN_NO_BOARDINGPASS_VC = "check-ins-no-boardingPassVc";
+const CHECKIN_WITH_BOARDINGPASS_VC = "check-ins-with-boardingPassVc";
+const CHECK_INS = "check-ins";
+
 verificationSessionRoutes.openapi(
 	createVerificationSessionRoute,
 	async (context) => {
 		try {
 			const requestId = context.get("requestId") as string;
 			const { requestType } = context.req.valid("param");
-			const body = context.req.valid("json") as { consentDatetimeUtc: string };
+			const body = context.req.valid("json") as {
+				consentDatetimeUtc: string;
+				boardingPassString?: string;
+			};
 			const { responseMode, signerMethod } = context.req.valid("query");
 
 			appLogger.info(
@@ -68,9 +78,19 @@ verificationSessionRoutes.openapi(
 
 			const methodValue = signerMethod || process.env.CREDEBL_SIGNER_METHOD;
 
+			let intent = requestType;
+			if (requestType === CHECK_INS) {
+				if (body.boardingPassString) {				
+					const newLocal = CHECKIN_NO_BOARDINGPASS_VC;
+					intent = newLocal;
+				} else {
+					intent = CHECKIN_WITH_BOARDINGPASS_VC;
+				}
+			}
+
 			const createPresentationConfig: any = {
 				verifierId,
-				intent: requestType,
+				intent: intent,
 				responseMode: responseModeValue,
 			};
 
@@ -99,11 +119,22 @@ verificationSessionRoutes.openapi(
 
 			const consentDatetimeUtc = new Date(body.consentDatetimeUtc);
 
-			await verificationSessionRepository.create({
+			const sessionData: {
+				threadId: string;
+				state: string;
+				consentDatetimeUtc: Date;
+				boardingPassString?: string;
+			} = {
 				threadId,
 				state: "Created",
 				consentDatetimeUtc,
-			});
+			};
+
+			if (body.boardingPassString) {
+				sessionData.boardingPassString = body.boardingPassString;
+			}
+
+			await verificationSessionRepository.create(sessionData);
 
 			appLogger.info(
 				"[CREATE] Verification session created in database",
@@ -126,6 +157,7 @@ verificationSessionRoutes.openapi(
 					},
 				};
 			}
+			const verifierPageUrl = `${process.env.VERIFIER_PAGE_URL}${threadId}`;
 
 			return context.json(
 				{
@@ -136,6 +168,7 @@ verificationSessionRoutes.openapi(
 					},
 					openid4vpUrl: presentationData?.authorizationRequest,
 					consent: consentDetails,
+					verifierUrl: verifierPageUrl
 				},
 				201,
 			);
@@ -226,12 +259,22 @@ verificationSessionRoutes.openapi(webhookRoute, async (context) => {
 				);
 				try {
 					const validMatches = extractAttributes(presentationResponse);
-					const payloadToPublish = {
+					const payloadToPublish: Record<string, unknown> = {
 						...validMatches,
 						metadata: {
 							sessionId: threadId,
 						},
 					};
+
+					if (session.boardingPassString) {
+						payloadToPublish.boardingPass = {
+							boardingPass: {
+								barcode_string: session.boardingPassString,
+							},
+						};
+					}
+
+					console.log("Extracted attributes to publish:", payloadToPublish);
 
 					const streamName = process.env.STREAM_NAME ?? ""; //"photoId";//"test.subject";
 					const subjectName = `${streamName}.${process.env.SUBJECT_SUBMIT ?? "submit.presentation"}`; //"photoId";//"test.subject";

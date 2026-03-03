@@ -46,30 +46,22 @@
       "indexes": {
         "app_identifiers_name_unique": {
           "name": "app_identifiers_name_unique",
-          "columns": [
-            "name"
-          ],
+          "columns": ["name"],
           "isUnique": true
         },
         "app_identifiers_identifier_unique": {
           "name": "app_identifiers_identifier_unique",
-          "columns": [
-            "identifier"
-          ],
+          "columns": ["identifier"],
           "isUnique": true
         },
         "app_identifiers_name_idx": {
           "name": "app_identifiers_name_idx",
-          "columns": [
-            "name"
-          ],
+          "columns": ["name"],
           "isUnique": false
         },
         "app_identifiers_identifier_idx": {
           "name": "app_identifiers_identifier_idx",
-          "columns": [
-            "identifier"
-          ],
+          "columns": ["identifier"],
           "isUnique": false
         }
       },
@@ -166,23 +158,17 @@
       "indexes": {
         "verification_sessions_thread_id_unique": {
           "name": "verification_sessions_thread_id_unique",
-          "columns": [
-            "thread_id"
-          ],
+          "columns": ["thread_id"],
           "isUnique": true
         },
         "verification_sessions_state_idx": {
           "name": "verification_sessions_state_idx",
-          "columns": [
-            "state"
-          ],
+          "columns": ["state"],
           "isUnique": false
         },
         "verification_sessions_is_deleted_idx": {
           "name": "verification_sessions_is_deleted_idx",
-          "columns": [
-            "is_deleted"
-          ],
+          "columns": ["is_deleted"],
           "isUnique": false
         }
       },

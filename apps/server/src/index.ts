@@ -14,8 +14,7 @@ app.openAPIRegistry.registerComponent("securitySchemes", "ApiKeyAuth", {
 	type: "apiKey",
 	in: "header",
 	name: "X-API-Key",
-	description:
-		"API key for authentication.",
+	description: "API key for authentication.",
 });
 
 // async() => {

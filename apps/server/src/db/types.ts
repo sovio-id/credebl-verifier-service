@@ -1,16 +1,28 @@
-import type { VerificationIntent, VerificationSession, NewVerificationSession, AppIdentifier, NewAppIdentifier } from "./schema";
+import type {
+	AppIdentifier,
+	NewAppIdentifier,
+	NewVerificationSession,
+	VerificationIntent,
+	VerificationSession,
+} from "./schema";
 
 // Re-export types from schema
 export type { VerificationIntent, VerificationSession, AppIdentifier };
 
 // Input types for creating records
-export type CreateVerificationSessionInput = Omit<NewVerificationSession, "id" | "createdAt" | "updatedAt"> & {
+export type CreateVerificationSessionInput = Omit<
+	NewVerificationSession,
+	"id" | "createdAt" | "updatedAt"
+> & {
 	id?: string;
 	createdAt?: Date;
 	updatedAt?: Date;
 };
 
-export type CreateAppIdentifierInput = Omit<NewAppIdentifier, "id" | "createdAt" | "updatedAt"> & {
+export type CreateAppIdentifierInput = Omit<
+	NewAppIdentifier,
+	"id" | "createdAt" | "updatedAt"
+> & {
 	id?: string;
 	createdAt?: Date;
 	updatedAt?: Date;

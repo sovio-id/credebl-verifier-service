@@ -1,5 +1,5 @@
-import { createHttpClient } from '../services/http-client.service';
-import { appLogger } from '@verifier-server/logger';
+import { appLogger } from "@verifier-server/logger";
+import { createHttpClient } from "../services/http-client.service";
 
 interface TokenData {
 	access_token: string;
@@ -8,7 +8,7 @@ interface TokenData {
 	refresh_expires_in?: number;
 	scope?: string;
 	sessionId?: string;
-	'not-before-policy'?: number;
+	"not-before-policy"?: number;
 }
 
 interface TokenResponse {
@@ -52,21 +52,26 @@ class CredeblClient {
 	private clientSecret: string;
 
 	constructor() {
-		this.baseURL = process.env.CREDEBL_BASE_URL || '';
-		this.clientId = process.env.CREDEBL_CLIENT_ID || '';
-		this.clientSecret = process.env.CREDEBL_CLIENT_SECRET || '';
+		this.baseURL = process.env.CREDEBL_BASE_URL || "";
+		this.clientId = process.env.CREDEBL_CLIENT_ID || "";
+		this.clientSecret = process.env.CREDEBL_CLIENT_SECRET || "";
 
 		if (!this.baseURL || !this.clientId || !this.clientSecret) {
-			appLogger.error('[CredeblClient] Missing required environment variables', {
-				hasBaseURL: !!this.baseURL,
-				hasClientId: !!this.clientId,
-				hasClientSecret: !!this.clientSecret,
-			});
-			throw new Error('CREDEBL configuration is incomplete. Please check environment variables.');
+			appLogger.error(
+				"[CredeblClient] Missing required environment variables",
+				{
+					hasBaseURL: !!this.baseURL,
+					hasClientId: !!this.clientId,
+					hasClientSecret: !!this.clientSecret,
+				},
+			);
+			throw new Error(
+				"CREDEBL configuration is incomplete. Please check environment variables.",
+			);
 		}
 
 		this.httpClient = createHttpClient(this.baseURL);
-		appLogger.info('[CredeblClient] Initialized', {
+		appLogger.info("[CredeblClient] Initialized", {
 			baseURL: this.baseURL,
 			clientId: this.clientId,
 		});
@@ -78,7 +83,7 @@ class CredeblClient {
 	 */
 	async requestToken(): Promise<TokenData> {
 		try {
-			appLogger.info('[CredeblClient] Requesting bearer token', {
+			appLogger.info("[CredeblClient] Requesting bearer token", {
 				clientId: this.clientId,
 			});
 
@@ -91,34 +96,40 @@ class CredeblClient {
 				payload,
 				{
 					headers: {
-						accept: 'application/json',
-						'Content-Type': 'application/json',
+						accept: "application/json",
+						"Content-Type": "application/json",
 					},
-				}
+				},
 			);
 
-			if (!response.data || !response.data.data || !response.data.data.access_token) {
-				appLogger.error('[CredeblClient] Invalid token response', {
+			if (
+				!response.data ||
+				!response.data.data ||
+				!response.data.data.access_token
+			) {
+				appLogger.error("[CredeblClient] Invalid token response", {
 					data: response.data,
 				});
-				throw new Error('Invalid token response from CREDEBL API');
+				throw new Error("Invalid token response from CREDEBL API");
 			}
 
 			const tokenData = response.data.data;
 
-			appLogger.info('[CredeblClient] Token request successful', {
+			appLogger.info("[CredeblClient] Token request successful", {
 				tokenType: tokenData.token_type,
 				expiresIn: tokenData.expires_in,
 			});
 
 			return tokenData;
 		} catch (error: any) {
-			appLogger.error('[CredeblClient] Failed to request bearer token', {
+			appLogger.error("[CredeblClient] Failed to request bearer token", {
 				error: error.message,
 				response: error.response?.data,
 				status: error.response?.status,
 			});
-			throw new Error(`Failed to obtain CREDEBL bearer token: ${error.message}`);
+			throw new Error(
+				`Failed to obtain CREDEBL bearer token: ${error.message}`,
+			);
 		}
 	}
 
@@ -132,10 +143,10 @@ class CredeblClient {
 	async createPresentation(
 		token: string,
 		verifierId: string,
-		payload: any
+		payload: any,
 	): Promise<PresentationData> {
 		try {
-			appLogger.info('[CredeblClient] Creating presentation', {
+			appLogger.info("[CredeblClient] Creating presentation", {
 				clientId: this.clientId,
 				verifierId,
 			});
@@ -145,38 +156,40 @@ class CredeblClient {
 				payload,
 				{
 					headers: {
-						accept: 'application/json',
+						accept: "application/json",
 						Authorization: `Bearer ${token}`,
-						'Content-Type': 'application/json',
+						"Content-Type": "application/json",
 					},
 					params: {
 						verifierId,
 					},
-				}
+				},
 			);
 
 			if (!response.data || !response.data.data) {
-				appLogger.error('[CredeblClient] Invalid presentation response', {
+				appLogger.error("[CredeblClient] Invalid presentation response", {
 					data: response.data,
 				});
-				throw new Error('Invalid presentation response from CREDEBL API');
+				throw new Error("Invalid presentation response from CREDEBL API");
 			}
 
 			const presentationData = response.data.data;
 
-			appLogger.info('[CredeblClient] Presentation created successfully', {
+			appLogger.info("[CredeblClient] Presentation created successfully", {
 				threadId: presentationData.threadId,
 				hasQrCode: !!presentationData.qrCode,
 			});
 
 			return presentationData;
 		} catch (error: any) {
-			appLogger.error('[CredeblClient] Failed to create presentation', {
+			appLogger.error("[CredeblClient] Failed to create presentation", {
 				error: error.message,
 				response: error.response?.data,
 				status: error.response?.status,
 			});
-			throw new Error(`Failed to create CREDEBL presentation: ${error.message}`);
+			throw new Error(
+				`Failed to create CREDEBL presentation: ${error.message}`,
+			);
 		}
 	}
 
@@ -188,10 +201,10 @@ class CredeblClient {
 	 */
 	async getPresentationResponse(
 		token: string,
-		verificationPresentationId: string
+		verificationPresentationId: string,
 	): Promise<any> {
 		try {
-			appLogger.info('[CredeblClient] Getting presentation response', {
+			appLogger.info("[CredeblClient] Getting presentation response", {
 				clientId: this.clientId,
 				verificationPresentationId,
 			});
@@ -200,34 +213,39 @@ class CredeblClient {
 				`/v1/orgs/${this.clientId}/oid4vp/verifier-presentation-response`,
 				{
 					headers: {
-						accept: 'application/json',
+						accept: "application/json",
 						Authorization: `Bearer ${token}`,
 					},
 					params: {
 						verificationPresentationId,
 					},
-				}
+				},
 			);
 
 			if (!response.data) {
-				appLogger.error('[CredeblClient] Invalid presentation response', {
+				appLogger.error("[CredeblClient] Invalid presentation response", {
 					data: response.data,
 				});
-				throw new Error('Invalid presentation response from CREDEBL API');
+				throw new Error("Invalid presentation response from CREDEBL API");
 			}
 
-			appLogger.info('[CredeblClient] Presentation response fetched successfully', {
-				verificationPresentationId,
-			});
+			appLogger.info(
+				"[CredeblClient] Presentation response fetched successfully",
+				{
+					verificationPresentationId,
+				},
+			);
 
 			return response.data;
 		} catch (error: any) {
-			appLogger.error('[CredeblClient] Failed to get presentation response', {
+			appLogger.error("[CredeblClient] Failed to get presentation response", {
 				error: error.message,
 				response: error.response?.data,
 				status: error.response?.status,
 			});
-			throw new Error(`Failed to get CREDEBL presentation response: ${error.message}`);
+			throw new Error(
+				`Failed to get CREDEBL presentation response: ${error.message}`,
+			);
 		}
 	}
 
@@ -236,7 +254,7 @@ class CredeblClient {
 	 * @param token - Bearer token for authorization
 	 */
 	getAuthorizedClient(token: string) {
-		this.httpClient.setHeader('Authorization', `Bearer ${token}`);
+		this.httpClient.setHeader("Authorization", `Bearer ${token}`);
 		return this.httpClient;
 	}
 
@@ -255,4 +273,9 @@ class CredeblClient {
 export const credeblClient = new CredeblClient();
 
 // Export types
-export type { TokenData, TokenResponse, PresentationData, CreatePresentationPayload };
+export type {
+	TokenData,
+	TokenResponse,
+	PresentationData,
+	CreatePresentationPayload,
+};

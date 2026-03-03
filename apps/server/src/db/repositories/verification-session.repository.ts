@@ -1,19 +1,24 @@
+import { and, count, desc, eq } from "drizzle-orm";
+import db from "../drizzle";
+import { verificationSessions } from "../schema";
 import type {
 	CreateVerificationSessionInput,
 	UpdateVerificationSessionInput,
 	VerificationSession,
 	VerificationSessionFilter,
 } from "../types";
-import db from "../drizzle";
-import { verificationSessions } from "../schema";
-import { eq, and, count, desc } from "drizzle-orm";
 
 export class VerificationSessionRepository {
 	/**
 	 * Create a new verification session
 	 */
-	async create(data: CreateVerificationSessionInput): Promise<VerificationSession> {
-		const [result] = await db.insert(verificationSessions).values(data).returning();
+	async create(
+		data: CreateVerificationSessionInput,
+	): Promise<VerificationSession> {
+		const [result] = await db
+			.insert(verificationSessions)
+			.values(data)
+			.returning();
 		return result;
 	}
 
@@ -32,11 +37,16 @@ export class VerificationSessionRepository {
 	/**
 	 * Get all verification sessions with optional filtering
 	 */
-	async getAll(filter?: VerificationSessionFilter): Promise<VerificationSession[]> {
+	async getAll(
+		filter?: VerificationSessionFilter,
+	): Promise<VerificationSession[]> {
 		const conditions = this.buildWhereConditions(filter);
 
 		if (conditions.length === 0) {
-			return await db.select().from(verificationSessions).orderBy(desc(verificationSessions.createdAt));
+			return await db
+				.select()
+				.from(verificationSessions)
+				.orderBy(desc(verificationSessions.createdAt));
 		}
 
 		return await db
@@ -49,7 +59,9 @@ export class VerificationSessionRepository {
 	/**
 	 * Get a single verification session by filter
 	 */
-	async getOne(filter: VerificationSessionFilter): Promise<VerificationSession | null> {
+	async getOne(
+		filter: VerificationSessionFilter,
+	): Promise<VerificationSession | null> {
 		const conditions = this.buildWhereConditions(filter);
 
 		if (conditions.length === 0) {
@@ -91,7 +103,10 @@ export class VerificationSessionRepository {
 	/**
 	 * Update a verification session by ID
 	 */
-	async update(id: string, data: UpdateVerificationSessionInput): Promise<VerificationSession> {
+	async update(
+		id: string,
+		data: UpdateVerificationSessionInput,
+	): Promise<VerificationSession> {
 		const [result] = await db
 			.update(verificationSessions)
 			.set({ ...data, updatedAt: new Date() })
@@ -134,7 +149,9 @@ export class VerificationSessionRepository {
 		const conditions = this.buildWhereConditions(filter);
 
 		if (conditions.length === 0) {
-			const result = await db.select({ count: count() }).from(verificationSessions);
+			const result = await db
+				.select({ count: count() })
+				.from(verificationSessions);
 			return result[0].count;
 		}
 
@@ -189,12 +206,14 @@ export class VerificationSessionRepository {
 	 */
 	async updateByThreadId(
 		threadId: string,
-		data: UpdateVerificationSessionInput
+		data: UpdateVerificationSessionInput,
 	): Promise<VerificationSession> {
 		const session = await this.getByThreadId(threadId);
 
 		if (!session) {
-			throw new Error(`Verification session with threadId ${threadId} not found`);
+			throw new Error(
+				`Verification session with threadId ${threadId} not found`,
+			);
 		}
 
 		return await this.update(session.id, data);
@@ -206,7 +225,7 @@ export class VerificationSessionRepository {
 	async upsertByThreadId(
 		threadId: string,
 		createData: CreateVerificationSessionInput,
-		updateData: UpdateVerificationSessionInput
+		updateData: UpdateVerificationSessionInput,
 	): Promise<VerificationSession> {
 		const existing = await this.getByThreadId(threadId);
 
@@ -250,7 +269,12 @@ export class VerificationSessionRepository {
 
 		if (conditions.length === 0) {
 			[data, totalResult] = await Promise.all([
-				db.select().from(verificationSessions).orderBy(desc(verificationSessions.createdAt)).limit(pageSize).offset(offset),
+				db
+					.select()
+					.from(verificationSessions)
+					.orderBy(desc(verificationSessions.createdAt))
+					.limit(pageSize)
+					.offset(offset),
 				db.select({ count: count() }).from(verificationSessions),
 			]);
 		} else {
@@ -288,10 +312,14 @@ export class VerificationSessionRepository {
 
 		if (filter) {
 			if (filter.id) conditions.push(eq(verificationSessions.id, filter.id));
-			if (filter.threadId) conditions.push(eq(verificationSessions.threadId, filter.threadId));
-			if (filter.state) conditions.push(eq(verificationSessions.state, filter.state));
+			if (filter.threadId)
+				conditions.push(eq(verificationSessions.threadId, filter.threadId));
+			if (filter.state)
+				conditions.push(eq(verificationSessions.state, filter.state));
 			if (filter.isAckReceived !== undefined)
-				conditions.push(eq(verificationSessions.isAckReceived, filter.isAckReceived));
+				conditions.push(
+					eq(verificationSessions.isAckReceived, filter.isAckReceived),
+				);
 			if (filter.isDeleted !== undefined)
 				conditions.push(eq(verificationSessions.isDeleted, filter.isDeleted));
 		}
@@ -301,4 +329,5 @@ export class VerificationSessionRepository {
 }
 
 // Export a singleton instance
-export const verificationSessionRepository = new VerificationSessionRepository();
+export const verificationSessionRepository =
+	new VerificationSessionRepository();
