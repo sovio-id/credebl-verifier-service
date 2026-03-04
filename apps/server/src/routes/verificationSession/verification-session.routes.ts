@@ -42,6 +42,13 @@ export const createVerificationSessionRoute = createRoute({
 							description: "Boarding pass string for verification",
 							example: "M1TICKET/DATA",
 						}),
+						expectedOrigins: z
+							.array(z.string())
+							.optional()
+							.openapi({
+								description: "List of allowed origins for DC API response mode",
+								example: ["https://example.com", "https://app.example.com"],
+							}),
 					}),
 				},
 			},

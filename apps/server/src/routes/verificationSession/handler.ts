@@ -41,6 +41,7 @@ verificationSessionRoutes.openapi(
 			const body = context.req.valid("json") as {
 				consentDatetimeUtc: string;
 				boardingPassString?: string;
+				expectedOrigins?: string[];
 			};
 			const { responseMode, signerMethod } = context.req.valid("query");
 
@@ -88,6 +89,33 @@ verificationSessionRoutes.openapi(
 				}
 			}
 
+			const isDcApiMode =
+				responseModeValue === "dc_api" || responseModeValue === "dc_api.jwt";
+
+			let expectedOriginsValue: string[] | undefined;
+			if (isDcApiMode) {
+				expectedOriginsValue =
+					body.expectedOrigins ||
+					process.env.CREDEBL_EXPECTED_ORIGINS?.split(",").filter(Boolean);
+
+				if (!expectedOriginsValue || expectedOriginsValue.length === 0) {
+					appLogger.error(
+						"[VALIDATION] expectedOrigins is required for dc_api mode",
+						{},
+						requestId,
+					);
+					return context.json(
+						{
+							error: "Validation error",
+							message:
+								"expectedOrigins is required when responseMode is dc_api or dc_api.jwt",
+						},
+						400,
+					);
+				}
+			}
+
+			// biome-ignore lint/suspicious/noExplicitAny: Dynamic config object sent to CREDEBL API
 			const createPresentationConfig: any = {
 				verifierId,
 				intent: intent,
@@ -100,6 +128,11 @@ verificationSessionRoutes.openapi(
 					method: methodValue,
 				};
 			}
+
+			if (expectedOriginsValue) {
+				createPresentationConfig.expectedOrigins = expectedOriginsValue;
+			}
+
 			const presentationData = await credeblClient.createPresentation(
 				token,
 				verifierId,
@@ -120,11 +153,13 @@ verificationSessionRoutes.openapi(
 			const consentDatetimeUtc = new Date(body.consentDatetimeUtc);
 
 			const sessionData: {
+				id: string
 				threadId: string;
 				state: string;
 				consentDatetimeUtc: Date;
 				boardingPassString?: string;
 			} = {
+				id: presentationData?.verificationSession?.id || "",
 				threadId,
 				state: "Created",
 				consentDatetimeUtc,
@@ -168,7 +203,7 @@ verificationSessionRoutes.openapi(
 					},
 					openid4vpUrl: presentationData?.authorizationRequest,
 					consent: consentDetails,
-					verifierUrl: verifierPageUrl
+					verifierUrl: verifierPageUrl,
 				},
 				201,
 			);

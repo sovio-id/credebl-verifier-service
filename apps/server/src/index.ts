@@ -55,6 +55,20 @@ app.use(
 	}),
 );
 
+// Add this before you register any routes:
+app.onError((err, c) => {
+  if (err instanceof SyntaxError || err instanceof TypeError) {
+    // invalid JSON/validation failure
+    return c.json(
+      { error: "Bad Request", message: err.message },
+      400,
+    );
+  }
+  // fallback for anything else
+  appLogger.error("[UNHANDLED] ", { err });
+  return c.json({ error: "Internal server error", message: err.message }, 500);
+});
+
 // Health check endpoint
 const healthRoute = createRoute({
 	method: "get",
@@ -104,5 +118,7 @@ app.doc("/openapi.json", {
 
 // Swagger UI
 app.get("/docs", swaggerUI({ url: "/openapi.json" }));
+
+
 
 export default app;
