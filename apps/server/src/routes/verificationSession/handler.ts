@@ -416,6 +416,34 @@ const extractAttributes = (verificationResponse: any) => {
 		}
 	}
 
+	// Normalize portrait fields to base64 data URLs
+	const portraitKeys = ["portrait", "enrolment_portrait_image"];
+
+	for (const key of portraitKeys) {
+		if (!(key in extractedData)) continue;
+
+		const value = extractedData[key];
+
+		// Already a base64 data URL — leave it as-is
+		if (typeof value === "string" && value.startsWith("data:image/")) {
+			continue;
+		}
+
+		// Node.js Buffer-like object — convert to base64 data URL
+		if (
+			value !== null &&
+			typeof value === "object" &&
+			(value as Record<string, unknown>).type === "Buffer" &&
+			Array.isArray((value as Record<string, unknown>).data)
+		) {
+			const bufferData = (value as { type: string; data: number[] }).data;
+			const uint8Array = new Uint8Array(bufferData);
+			const base64String = btoa(String.fromCharCode(...uint8Array));
+			extractedData[key] = `data:image/jpeg;base64,${base64String}`;
+			appLogger.info(`Normalized ${key} to base64 data URL`);
+		}
+	}
+
 	return extractedData;
 };
 
