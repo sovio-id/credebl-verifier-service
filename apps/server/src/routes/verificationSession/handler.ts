@@ -385,6 +385,50 @@ verificationSessionRoutes.openapi(webhookRoute, async (context) => {
 });
 
 // biome-ignore lint/suspicious/noExplicitAny: <explanation>
+const convertBufferToBase64 = (value: unknown): string | null => {
+	if (
+		value !== null &&
+		typeof value === "object" &&
+		(value as Record<string, unknown>).type === "Buffer" &&
+		Array.isArray((value as Record<string, unknown>).data)
+	) {
+		const bufferData = (value as { type: string; data: number[] }).data;
+		const uint8Array = new Uint8Array(bufferData);
+		const base64String = btoa(
+			Array.from(uint8Array, (byte) => String.fromCharCode(byte)).join("")
+		);
+		return `data:image/jpeg;base64,${base64String}`;
+	}
+	return null;
+};
+
+const portraitKeys = ["portrait", "enrolment_portrait_image"];
+
+// Recursively walk through an object and normalize portrait fields in-place
+// biome-ignore lint/suspicious/noExplicitAny: <explanation>
+const normalizePortraits = (obj: Record<string, any>): void => {
+	for (const key of Object.keys(obj)) {
+		if (portraitKeys.includes(key)) {
+			const value = obj[key];
+
+			// Already a base64 data URL — leave it as-is
+			if (typeof value === "string" && value.startsWith("data:image/")) {
+				continue;
+			}
+
+			// Buffer object — convert to base64 data URL
+			const converted = convertBufferToBase64(value);
+			if (converted) {
+				obj[key] = converted;
+			}
+		} else if (obj[key] !== null && typeof obj[key] === "object" && !Array.isArray(obj[key])) {
+			// Recurse into nested objects
+			normalizePortraits(obj[key] as Record<string, any>);
+		}
+	}
+};
+
+// biome-ignore lint/suspicious/noExplicitAny: <explanation>
 const extractAttributes = (verificationResponse: any) => {
 	const credentialMatches =
 		verificationResponse.data.dcqlSubmission.credential_matches;
@@ -416,33 +460,8 @@ const extractAttributes = (verificationResponse: any) => {
 		}
 	}
 
-	// Normalize portrait fields to base64 data URLs
-	const portraitKeys = ["portrait", "enrolment_portrait_image"];
-
-	for (const key of portraitKeys) {
-		if (!(key in extractedData)) continue;
-
-		const value = extractedData[key];
-
-		// Already a base64 data URL — leave it as-is
-		if (typeof value === "string" && value.startsWith("data:image/")) {
-			continue;
-		}
-
-		// Node.js Buffer-like object — convert to base64 data URL
-		if (
-			value !== null &&
-			typeof value === "object" &&
-			(value as Record<string, unknown>).type === "Buffer" &&
-			Array.isArray((value as Record<string, unknown>).data)
-		) {
-			const bufferData = (value as { type: string; data: number[] }).data;
-			const uint8Array = new Uint8Array(bufferData);
-			const base64String = btoa(String.fromCharCode(...uint8Array));
-			extractedData[key] = `data:image/jpeg;base64,${base64String}`;
-			appLogger.info(`Normalized ${key} to base64 data URL`);
-		}
-	}
+	// Recursively normalize portrait fields anywhere in the extracted data
+	normalizePortraits(extractedData as Record<string, any>);
 
 	return extractedData;
 };
