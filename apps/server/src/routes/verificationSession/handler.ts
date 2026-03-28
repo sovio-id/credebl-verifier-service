@@ -40,7 +40,7 @@ verificationSessionRoutes.openapi(
 			const { requestType } = context.req.valid("param");
 			const body = context.req.valid("json") as {
 				consentDatetimeUtc: string;
-				bcbp?: string;
+				boardingPassString?: string;
 				expectedOrigins?: string[];
 			};
 			const { responseMode, signerMethod } = context.req.valid("query");
@@ -81,7 +81,7 @@ verificationSessionRoutes.openapi(
 
 			let intent = requestType;
 			if (requestType === CHECK_INS) {
-				if (body.bcbp) {				
+				if (body.boardingPassString) {				
 					const newLocal = CHECKIN_NO_BOARDINGPASS_VC;
 					intent = newLocal;
 				} else {
@@ -165,8 +165,8 @@ verificationSessionRoutes.openapi(
 				consentDatetimeUtc,
 			};
 
-			if (body.bcbp) {
-				sessionData.boardingPassString = body.bcbp;
+			if (body.boardingPassString) {
+				sessionData.boardingPassString = body.boardingPassString;
 			}
 
 			await verificationSessionRepository.create(sessionData);
