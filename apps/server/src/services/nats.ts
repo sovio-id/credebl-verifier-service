@@ -10,9 +10,11 @@ import {
 	jetstreamManager,
 	RetentionPolicy,
 } from "@nats-io/jetstream";
-import { connect, type NatsConnection, nanos } from "@nats-io/transport-node";
+import { connect, type NatsConnection, nanos, credsAuthenticator } from "@nats-io/transport-node";
 import { appLogger } from "@verifier-server/logger";
 import { biometricRepository } from "@/foreign-db/repositories/biometric.repository";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
 const sc = new TextEncoder();
 const sd = new TextDecoder();
@@ -22,6 +24,11 @@ type NatsServerConfig = {
 	servers: string | string[];
 	user: string;
 	pass: string;
+};
+
+type NatsServerConfigJwt = {
+	servers: string | string[];
+	authenticator: ReturnType<typeof credsAuthenticator>;
 };
 
 if (
@@ -39,13 +46,18 @@ if (
 	);
 }
 
-const serverMap = new Map<string, NatsServerConfig>([
+const utf8 = readFileSync(path.resolve(process.env.NATS_CREDS_FILE!));
+const serverMap = new Map<string, NatsServerConfig | NatsServerConfigJwt>([
 	[
 		"leaf",
+		// {
+		// 	servers: `${process.env.NATS_SERVERS}`.split(","),
+		// 	user: process.env.NATS_USER,
+		// 	pass: process.env.NATS_PASS,
+		// },
 		{
 			servers: `${process.env.NATS_SERVERS}`.split(","),
-			user: process.env.NATS_USER,
-			pass: process.env.NATS_PASS,
+			authenticator: credsAuthenticator(utf8),
 		},
 	],
 ]);
