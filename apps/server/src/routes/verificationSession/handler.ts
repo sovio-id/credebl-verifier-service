@@ -136,6 +136,7 @@ verificationSessionRoutes.openapi(
 			const presentationData = await credeblClient.createPresentation(
 				token,
 				verifierId,
+				process.env.CREDEBL_ECOSYSTEM_ID || "",
 				{ ...createPresentationConfig },
 			);
 			const threadId =

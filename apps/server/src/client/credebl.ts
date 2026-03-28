@@ -143,6 +143,7 @@ class CredeblClient {
 	async createPresentation(
 		token: string,
 		verifierId: string,
+		ecosystemId: string,
 		payload: any,
 	): Promise<PresentationData> {
 		try {
@@ -162,6 +163,7 @@ class CredeblClient {
 					},
 					params: {
 						verifierId,
+						ecosystemId
 					},
 				},
 			);
