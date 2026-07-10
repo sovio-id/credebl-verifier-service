@@ -14,8 +14,7 @@ app.openAPIRegistry.registerComponent("securitySchemes", "ApiKeyAuth", {
 	type: "apiKey",
 	in: "header",
 	name: "X-API-Key",
-	description:
-		"API key for authentication.",
+	description: "API key for authentication.",
 });
 
 // async() => {
@@ -55,6 +54,20 @@ app.use(
 		allowMethods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
 	}),
 );
+
+// Add this before you register any routes:
+app.onError((err, c) => {
+  if (err instanceof SyntaxError || err instanceof TypeError) {
+    // invalid JSON/validation failure
+    return c.json(
+      { error: "Bad Request", message: err.message },
+      400,
+    );
+  }
+  // fallback for anything else
+  appLogger.error("[UNHANDLED] ", { err });
+  return c.json({ error: "Internal server error", message: err.message }, 500);
+});
 
 // Health check endpoint
 const healthRoute = createRoute({
@@ -105,5 +118,7 @@ app.doc("/openapi.json", {
 
 // Swagger UI
 app.get("/docs", swaggerUI({ url: "/openapi.json" }));
+
+
 
 export default app;

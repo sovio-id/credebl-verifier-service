@@ -1,6 +1,6 @@
+import { count, desc, eq } from "drizzle-orm";
 import db from "../drizzle";
 import { appIdentifiers } from "../schema";
-import { eq, count, desc } from "drizzle-orm";
 import type { AppIdentifier } from "../types";
 
 export class AppIdentifierRepository {

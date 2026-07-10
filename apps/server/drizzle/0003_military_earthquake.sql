@@ -1,0 +1,1 @@
+ALTER TABLE `verification_sessions` ADD `boarding_pass_string` text;

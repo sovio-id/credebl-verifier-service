@@ -38,6 +38,17 @@ export const createVerificationSessionRoute = createRoute({
 							description: "Consent datetime in ISO 8601 format",
 							example: "2025-08-03T15:30:00Z",
 						}),
+						boardingPassString: z.string().optional().openapi({
+							description: "Boarding pass string for verification",
+							example: "M1TICKET/DATA",
+						}),
+						expectedOrigins: z
+							.array(z.string())
+							.optional()
+							.openapi({
+								description: "List of allowed origins for DC API response mode",
+								example: ["https://example.com", "https://app.example.com"],
+							}),
 					}),
 				},
 			},
