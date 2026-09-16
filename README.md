@@ -4,7 +4,7 @@ verifier-service for relying parties (airports) working with dedicated credo age
 
 ## Overview
 
-The verifier-service integrates with [CREDEBL](https://credebl.ai) to create and manage OpenID4VP (OpenID for Verifiable Presentations) verification sessions. Airports acting as relying parties can request a passenger's digital credentials, receive the presentation response, and verify its digital signature and claims before granting access (for example, at check-in or boarding).
+The verifier-service integrates with [CREDEBL](https://credebl.id) to create and manage OpenID4VP (OpenID for Verifiable Presentations) verification sessions. Airports acting as relying parties can request a passenger's digital credentials, receive the presentation response, and verify its digital signature and claims before granting access (for example, at check-in or boarding).
 
 ### Key features
 
@@ -38,7 +38,7 @@ The verifier-service integrates with [CREDEBL](https://credebl.ai) to create and
 
 - [Bun](https://bun.sh) runtime and package manager
 - [Hono](https://hono.dev) (OpenAPIHono) HTTP framework
-- [CREDEBL](https://credebl.ai) verifiable credential platform
+- [CREDEBL](https://credebl.id) verifiable credential platform
 - [NATS](https://nats.io) messaging for acknowledgment updates
 - [Drizzle ORM](https://orm.drizzle.team) + SQLite for persistence
 - [Turborepo](https://turbo.build/repo) monorepo tooling
