@@ -1,0 +1,16 @@
+{
+	"extends": "@verifier-server/config/tsconfig.base.json",
+	"compilerOptions": {
+		"composite": true,
+		"outDir": "dist",
+		"baseUrl": "../..",
+		"rootDir": "../..",
+		"paths": {
+			"@/*": ["./apps/server/src/*"],
+			"@verifier-server/logger": ["./libs/logger/logger"]
+		},
+		"jsx": "react-jsx",
+		"jsxImportSource": "hono/jsx"
+	},
+	"include": ["src/**/*", "../../libs/**/*"]
+}

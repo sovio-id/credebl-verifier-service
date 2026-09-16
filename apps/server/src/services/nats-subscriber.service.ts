@@ -1,0 +1,81 @@
+import { natsClient } from "./nats-client.service";
+import { verificationSessionRepository } from "../db/repositories/verification-session.repository";
+import { appLogger } from "@verifier-server/logger";
+
+class NatsSubscriberService {
+	private isInitialized = false;
+	private activeSubscriptions = new Set<string>();
+	private ackCounter = 0;
+
+	/**
+	 * Initialize NATS subscribers
+	 */
+	async initialize(): Promise<void> {
+		if (this.isInitialized) {
+			appLogger.warn("[NatsSubscriber] Already initialized, skipping");
+			return;
+		}
+		try {
+			appLogger.info("[NatsSubscriber] Initializing subscribers");
+
+			// Subscribe to acknowledgment subject from the other app
+			const subject = "verification.ack";
+			if (this.activeSubscriptions.has(subject)) {
+				appLogger.warn(`[NatsSubscriber] Subscription already exists for ${subject}`);
+			} else {
+				await natsClient.subscribe(subject, this.handleAcknowledgment.bind(this));
+				this.activeSubscriptions.add(subject);
+			}
+
+			this.isInitialized = true;
+			appLogger.info("[NatsSubscriber] All subscribers initialized successfully");
+		} catch (error) {
+			appLogger.error("[NatsSubscriber] Failed to initialize", {
+				error: error instanceof Error ? error.message : "Unknown error",
+			});
+			throw error;
+		}
+	}
+
+	/**
+	 * Handle acknowledgment messages from the other app
+	 */
+	private async handleAcknowledgment(data: any): Promise<void> {
+		try {
+			this.ackCounter++;
+			console.log('='.repeat(50));
+			console.log(`📨 [ACK HANDLER #${this.ackCounter}] handleAcknowledgment called`);
+			appLogger.info("[NatsSubscriber] Received acknowledgment", {
+				data,
+			});
+			const threadId = data.data.threadId;
+			const ackReceived = data.data.ackReceived;
+			if (!threadId) {
+				appLogger.error("[NatsSubscriber] threadId not found")
+				return;
+			}
+			const session = await verificationSessionRepository.getByThreadId(threadId);
+			if (!session) {
+				appLogger.error("[NatsSubscriber] Session not found", {
+					threadId,
+				});
+				return;
+			}
+			// Update the session with acknowledgment details
+			await verificationSessionRepository.update(session.id, {
+				isAckReceived: ackReceived || true,
+				ackTime: new Date(),
+			});
+			appLogger.info("[NatsSubscriber] isAckReceived state updated successfully");
+			console.log(`✅ [ACK HANDLER #${this.ackCounter}] Processing completed successfully`);
+			console.log('='.repeat(50))
+		} catch (error) {
+			appLogger.error("[NatsSubscriber] Error handling acknowledgment", {
+				error: error instanceof Error ? error.message : "Unknown error",
+				stack: error instanceof Error ? error.stack : undefined,
+			});
+		}
+	}
+}
+
+export const natsSubscriberService = new NatsSubscriberService();

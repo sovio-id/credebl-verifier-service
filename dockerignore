@@ -1,0 +1,9 @@
+node_modules
+apps/*/node_modules
+.bun
+.git
+dist
+apps/*/dist
+.env
+Dockerfile
+docker-compose.yml
