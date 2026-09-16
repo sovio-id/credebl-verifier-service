@@ -47,3 +47,9 @@ export const WebhookResponseSchema = z.object({
 	success: z.boolean(),
 	message: z.string(),
 });
+
+export const NotificationEventType = z.enum([
+	"DATA_DELIVERED",
+	"DATA_PURGED",
+	"CONSENT_REVOKED",
+]);
