@@ -1,0 +1,41 @@
+{
+	"name": "@verifier-service/plugins",
+	"version": "1.0.0",
+	"description": "Plugin system for verifier-service",
+	"private": true,
+	"type": "module",
+	"main": "./index.ts",
+	"types": "./index.ts",
+	"exports": {
+		".": {
+			"import": "./index.ts",
+			"types": "./index.ts"
+		},
+		"./types": {
+			"import": "./types.ts",
+			"types": "./types.ts"
+		},
+		"./registry": {
+			"import": "./registry.ts",
+			"types": "./registry.ts"
+		},
+		"./config": {
+			"import": "./config.ts",
+			"types": "./config.ts"
+		},
+		"./impl/generic": {
+			"import": "./impl/generic.ts",
+			"types": "./impl/generic.ts"
+		}
+	},
+	"scripts": {
+		"check-types": "tsc --noEmit"
+	},
+	"dependencies": {
+		"zod": "^4.1.11"
+	},
+	"devDependencies": {
+		"@types/node": "^20.0.0",
+		"typescript": "^5.0.0"
+	}
+}

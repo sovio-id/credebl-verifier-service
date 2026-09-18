@@ -26,6 +26,7 @@ export const CreateVerificationSessionResponseSchema = z.object({
 	requestType: z.string(),
 	openid4vp: z.record(z.string(), z.any()).nullable(),
 	consent: z.record(z.string(), z.any()),
+	verifierUrl: z.string().optional(),
 });
 
 export const ErrorSchema = z.object({

@@ -7,7 +7,9 @@
 		"rootDir": "../..",
 		"paths": {
 			"@/*": ["./apps/server/src/*"],
-			"@verifier-server/logger": ["./libs/logger/logger"]
+			"@verifier-server/logger": ["./libs/logger/logger"],
+			"@verifier-service/plugins": ["./libs/plugins/index.ts"],
+			"@verifier-service/plugins/*": ["./libs/plugins/*"]
 		},
 		"jsx": "react-jsx",
 		"jsxImportSource": "hono/jsx"

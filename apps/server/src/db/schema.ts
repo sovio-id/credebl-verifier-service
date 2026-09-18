@@ -34,6 +34,7 @@ export const verificationSessions = sqliteTable(
 		responseFetchedAt: integer("response_fetched_at", { mode: "timestamp" }),
 		consentDatetimeUtc: integer("consent_datetime_utc", { mode: "timestamp" }),
 		boardingPassString: text("boarding_pass_string"),
+		pluginData: text("plugin_data"),
 		createdAt: integer("created_at", { mode: "timestamp" })
 			.notNull()
 			.$defaultFn(() => new Date()),

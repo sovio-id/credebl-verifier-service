@@ -1,0 +1,14 @@
+{
+	"name": "verifier-plugins-examples",
+	"version": "1.0.0",
+	"description": "Example plugins for verifier-service",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "echo 'No dev script - use verifier-service for testing'"
+	},
+	"devDependencies": {
+		"@types/node": "^20.0.0",
+		"typescript": "^5.0.0"
+	}
+}

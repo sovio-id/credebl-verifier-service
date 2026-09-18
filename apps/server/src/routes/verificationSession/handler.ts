@@ -1,6 +1,7 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { jetstreamManager } from "@nats-io/jetstream";
 import { appLogger, customLogger } from "@verifier-server/logger";
+import { initPlugins, pluginRegistry } from "@/services/plugin-system";
 import {
 	ensureStreamExists,
 	getNATSConnection,
@@ -17,6 +18,8 @@ import {
 	webhookRoute,
 } from "./verification-session.routes";
 
+initPlugins();
+
 type ContextVariables = {
 	requestId: string;
 };
@@ -28,10 +31,6 @@ export const verificationSessionRoutes = new OpenAPIHono<{
 verificationSessionRoutes.use("*", customLogger());
 verificationSessionRoutes.use("/verifier/presentation/*", apiKeyAuthMiddleware);
 
-const CHECKIN_NO_BOARDINGPASS_VC = "check-ins-no-boardingPassVc";
-const CHECKIN_WITH_BOARDINGPASS_VC = "check-ins-with-boardingPassVc";
-const CHECK_INS = "check-ins";
-
 verificationSessionRoutes.openapi(
 	createVerificationSessionRoute,
 	async (context) => {
@@ -40,7 +39,7 @@ verificationSessionRoutes.openapi(
 			const { requestType } = context.req.valid("param");
 			const body = context.req.valid("json") as {
 				consentDatetimeUtc: string;
-				boardingPassString?: string;
+				pluginParams?: Record<string, unknown>;
 				expectedOrigins?: string[];
 			};
 			const { responseMode, signerMethod } = context.req.valid("query");
@@ -79,15 +78,11 @@ verificationSessionRoutes.openapi(
 
 			const methodValue = signerMethod || process.env.CREDEBL_SIGNER_METHOD;
 
-			let intent = requestType;
-			if (requestType === CHECK_INS) {
-				if (body.boardingPassString) {				
-					const newLocal = CHECKIN_NO_BOARDINGPASS_VC;
-					intent = newLocal;
-				} else {
-					intent = CHECKIN_WITH_BOARDINGPASS_VC;
-				}
-			}
+			const pluginParams = body.pluginParams || {};
+			const intent = pluginRegistry.resolveIntent({
+				requestType,
+				pluginParams,
+			});
 
 			const isDcApiMode =
 				responseModeValue === "dc_api" || responseModeValue === "dc_api.jwt";
@@ -153,22 +148,22 @@ verificationSessionRoutes.openapi(
 
 			const consentDatetimeUtc = new Date(body.consentDatetimeUtc);
 
+			const pluginSessionData = pluginRegistry.getSessionData(pluginParams);
+			const pluginDataString = JSON.stringify(pluginSessionData);
+
 			const sessionData: {
-				id: string
+				id: string;
 				threadId: string;
 				state: string;
 				consentDatetimeUtc: Date;
-				boardingPassString?: string;
+				pluginData: string;
 			} = {
 				id: presentationData?.verificationSession?.id || "",
 				threadId,
 				state: "Created",
 				consentDatetimeUtc,
+				pluginData: pluginDataString,
 			};
-
-			if (body.boardingPassString) {
-				sessionData.boardingPassString = body.boardingPassString;
-			}
 
 			await verificationSessionRepository.create(sessionData);
 
@@ -294,21 +289,23 @@ verificationSessionRoutes.openapi(webhookRoute, async (context) => {
 					requestId,
 				);
 				try {
-					const validMatches = extractAttributes(presentationResponse);
-					const payloadToPublish: Record<string, unknown> = {
-						...validMatches,
-						metadata: {
-							sessionId: threadId,
-						},
+					const pluginData = session.pluginData
+						? JSON.parse(session.pluginData)
+						: {};
+					const pluginSession = {
+						...session,
+						pluginData,
 					};
 
-					if (session.boardingPassString) {
-						payloadToPublish.boardingPass = {
-							boardingPass: {
-								barcode_string: session.boardingPassString,
-							},
-						};
-					}
+					const extracted =
+						pluginRegistry.extractAttributes(presentationResponse);
+					const payloadToPublish = pluginRegistry.transformPayload(
+						{
+							metadata: { sessionId: threadId },
+							...extracted,
+						},
+						pluginSession,
+					);
 
 					console.log("Extracted attributes to publish:", payloadToPublish);
 
@@ -384,88 +381,6 @@ verificationSessionRoutes.openapi(webhookRoute, async (context) => {
 		);
 	}
 });
-
-// biome-ignore lint/suspicious/noExplicitAny: <explanation>
-const convertBufferToBase64 = (value: unknown): string | null => {
-	if (
-		value !== null &&
-		typeof value === "object" &&
-		(value as Record<string, unknown>).type === "Buffer" &&
-		Array.isArray((value as Record<string, unknown>).data)
-	) {
-		const bufferData = (value as { type: string; data: number[] }).data;
-		const uint8Array = new Uint8Array(bufferData);
-		const base64String = btoa(
-			Array.from(uint8Array, (byte) => String.fromCharCode(byte)).join("")
-		);
-		return `data:image/jpeg;base64,${base64String}`;
-	}
-	return null;
-};
-
-const portraitKeys = ["portrait", "enrolment_portrait_image"];
-
-// Recursively walk through an object and normalize portrait fields in-place
-// biome-ignore lint/suspicious/noExplicitAny: <explanation>
-const normalizePortraits = (obj: Record<string, any>): void => {
-	for (const key of Object.keys(obj)) {
-		if (portraitKeys.includes(key)) {
-			const value = obj[key];
-
-			// Already a base64 data URL — leave it as-is
-			if (typeof value === "string" && value.startsWith("data:image/")) {
-				continue;
-			}
-
-			// Buffer object — convert to base64 data URL
-			const converted = convertBufferToBase64(value);
-			if (converted) {
-				obj[key] = converted;
-			}
-		} else if (obj[key] !== null && typeof obj[key] === "object" && !Array.isArray(obj[key])) {
-			// Recurse into nested objects
-			normalizePortraits(obj[key] as Record<string, any>);
-		}
-	}
-};
-
-// biome-ignore lint/suspicious/noExplicitAny: <explanation>
-const extractAttributes = (verificationResponse: any) => {
-	const credentialMatches =
-		verificationResponse.data.dcqlSubmission.credential_matches;
-
-	const extractedData: Record<string, unknown> = {};
-
-	// Iterate through each credential type
-	for (const [credentialId, match] of Object.entries(credentialMatches)) {
-		const m = match as Record<string, unknown>;
-		if (
-			m.success &&
-			Array.isArray(m.valid_credentials) &&
-			m.valid_credentials.length > 0
-		) {
-			const credential = m.valid_credentials[0] as
-				| Record<string, unknown>
-				| undefined;
-			if (credential?.claims) {
-				const claims = credential.claims as Record<string, unknown>;
-				if (claims.success && Array.isArray(claims.valid_claim_sets)) {
-					claims.valid_claim_sets.forEach((claimSet: unknown) => {
-						const cs = claimSet as Record<string, unknown>;
-						if (cs.success) {
-							extractedData[credentialId] = cs.output;
-						}
-					});
-				}
-			}
-		}
-	}
-
-	// Recursively normalize portrait fields anywhere in the extracted data
-	normalizePortraits(extractedData as Record<string, any>);
-
-	return extractedData;
-};
 
 // verificationSessionRoutes.openapi(notifyRoute, async (context) => {
 // 	try {
@@ -596,7 +511,8 @@ verificationSessionRoutes.openapi(getSessionStateRoute, async (context) => {
 				session.id,
 			);
 
-			presentationDetails = extractAttributes(presentationResponse);
+			presentationDetails =
+				pluginRegistry.extractAttributes(presentationResponse);
 
 			appLogger.info(
 				"[GET_SESSION_STATE] Presentation details fetched",

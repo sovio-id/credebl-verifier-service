@@ -1,0 +1,7 @@
+{
+	"name": "@verifier-plugins/baggage-tracker",
+	"version": "1.0.0",
+	"description": "Baggage tracking verification plugin",
+	"main": "src/index.ts",
+	"type": "module"
+}

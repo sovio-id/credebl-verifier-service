@@ -6,8 +6,17 @@ import { appLogger, customLogger } from "../../../libs/logger/logger";
 import { verificationSessionRoutes } from "./routes/verificationSession/handler";
 import { initializeConsumer } from "./services/nats";
 import { natsSubscriberService } from "./services/nats-subscriber.service";
+import { migratePluginData } from "./db/migrate-plugin-data";
 
 const app = new OpenAPIHono();
+
+if (process.env.RUN_PLUGIN_MIGRATION === "true") {
+	migratePluginData().catch((err) => {
+		appLogger.error("[STARTUP] Plugin data migration failed", {
+			error: err instanceof Error ? err.message : "Unknown error",
+		});
+	});
+}
 
 // Create one using the create-api-key script.
 app.openAPIRegistry.registerComponent("securitySchemes", "ApiKeyAuth", {
@@ -57,16 +66,13 @@ app.use(
 
 // Add this before you register any routes:
 app.onError((err, c) => {
-  if (err instanceof SyntaxError || err instanceof TypeError) {
-    // invalid JSON/validation failure
-    return c.json(
-      { error: "Bad Request", message: err.message },
-      400,
-    );
-  }
-  // fallback for anything else
-  appLogger.error("[UNHANDLED] ", { err });
-  return c.json({ error: "Internal server error", message: err.message }, 500);
+	if (err instanceof SyntaxError || err instanceof TypeError) {
+		// invalid JSON/validation failure
+		return c.json({ error: "Bad Request", message: err.message }, 400);
+	}
+	// fallback for anything else
+	appLogger.error("[UNHANDLED] ", { err });
+	return c.json({ error: "Internal server error", message: err.message }, 500);
 });
 
 // Health check endpoint
@@ -118,7 +124,5 @@ app.doc("/openapi.json", {
 
 // Swagger UI
 app.get("/docs", swaggerUI({ url: "/openapi.json" }));
-
-
 
 export default app;
