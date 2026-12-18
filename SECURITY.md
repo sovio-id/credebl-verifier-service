@@ -8,7 +8,7 @@ Security fixes are provided for the latest released version. Please upgrade to t
 
 **Do not report security vulnerabilities through public issues, pull requests or discussions.**
 
-Report them privately using GitHub's [private vulnerability reporting](https://github.com/sovio-id/verifier-service/security/advisories/new).
+Report them privately using GitHub's [private vulnerability reporting](https://github.com/sovio-id/credebl-verifier-service/security/advisories/new).
 
 Please include:
 

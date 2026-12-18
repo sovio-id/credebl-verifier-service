@@ -1,10 +1,10 @@
-# verifier-service
+# credebl-verifier-service
 
-verifier-service for relying parties (airports) working with dedicated credo agents. It enables airports to receive and cryptographically verify the digital identity and travel credentials of passengers in real time.
+credebl-verifier-service is a verifier service for relying parties (airports) working with dedicated credo agents. It enables airports to receive and cryptographically verify the digital identity and travel credentials of passengers in real time.
 
 ## Overview
 
-The verifier-service integrates with [CREDEBL](https://credebl.id) to create and manage OpenID4VP (OpenID for Verifiable Presentations) verification sessions. Airports acting as relying parties can request a passenger's digital credentials, receive the presentation response, and verify its digital signature and claims before granting access (for example, at check-in or boarding).
+The credebl-verifier-service integrates with [CREDEBL](https://credebl.id) to create and manage OpenID4VP (OpenID for Verifiable Presentations) verification sessions. Airports acting as relying parties can request a passenger's digital credentials, receive the presentation response, and verify its digital signature and claims before granting access (for example, at check-in or boarding).
 
 ### Key features
 
@@ -108,8 +108,8 @@ bun run start
 ### Docker
 
 ```sh
-docker build -t verifier-service .
-docker run -p 3000:3000 --env-file apps/server/.env verifier-service
+docker build -t credebl-verifier-service .
+docker run -p 3000:3000 --env-file apps/server/.env credebl-verifier-service
 ```
 
 ## API endpoints
@@ -161,7 +161,7 @@ git commit -s -m "your message"
 
 ## Project status and governance
 
-verifier-service is intended to become part of the [CREDEBL](https://credebl.id) project under [LF Decentralized Trust](https://www.lfdecentralizedtrust.org/). Until that transition is complete it is maintained by AYANWORKS.
+credebl-verifier-service is intended to become part of the [CREDEBL](https://credebl.id) project under [LF Decentralized Trust](https://www.lfdecentralizedtrust.org/). Until that transition is complete it is maintained by AYANWORKS.
 
 ## License
 
