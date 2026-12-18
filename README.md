@@ -149,6 +149,22 @@ packages/
   config/          # shared TypeScript configuration
 ```
 
+## Contributing
+
+Contributions are welcome. Please open an issue to discuss significant changes before submitting a pull request.
+
+This project follows the [Developer Certificate of Origin (DCO)](https://developercertificate.org/). Sign off every commit:
+
+```sh
+git commit -s -m "your message"
+```
+
+## Project status and governance
+
+verifier-service is intended to become part of the [CREDEBL](https://credebl.id) project under [LF Decentralized Trust](https://www.lfdecentralizedtrust.org/). Until that transition is complete it is maintained by AYANWORKS.
+
 ## License
 
-[Apache-2.0](./LICENSE)
+Copyright 2025-2026 AYANWORKS.
+
+Licensed under the [Apache License, Version 2.0](./LICENSE). See [NOTICE](./NOTICE) for attribution.
